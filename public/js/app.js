@@ -98,6 +98,8 @@ function parseM3U(content) {
 function renderChannels() {
   if (!channelListEl) return;
   channelListEl.innerHTML = '';
+  const favUrls = new Set(IPTVStorage.getFavorites().map(item => item.url));
+  const fragment = document.createDocumentFragment();
   channels.forEach((ch, idx) => {
     const div = document.createElement('div');
     div.className = 'channel' + (idx === currentIndex ? ' active' : '');
@@ -106,7 +108,7 @@ function renderChannels() {
     const favorite = document.createElement('button');
     favorite.type = 'button';
     favorite.className = 'favorite-btn';
-    favorite.textContent = IPTVStorage.getFavorites().some(item => item.url === ch.url) ? '★' : '☆';
+    favorite.textContent = favUrls.has(ch.url) ? '★' : '☆';
     favorite.onclick = (e) => {
       e.stopPropagation();
       IPTVStorage.toggleFavorite(ch);
@@ -115,8 +117,9 @@ function renderChannels() {
     };
     div.appendChild(name); div.appendChild(favorite);
     div.onclick = () => playChannel(idx);
-    channelListEl.appendChild(div);
+    fragment.appendChild(div);
   });
+  channelListEl.appendChild(fragment);
 }
 
 function playChannel(index) {
@@ -167,7 +170,14 @@ async function loadPlaylistFromUrl(url) {
   setStatus(msgStart);
   setPlaylistFeedback(msgStart, false);
   try {
-    const res = await fetch(`/proxy?url=${encodeURIComponent(cleanUrl)}`);
+    const controller = new AbortController();
+    const timerId = setTimeout(() => controller.abort(), 20000);
+    let res;
+    try {
+      res = await fetch(`/proxy?url=${encodeURIComponent(cleanUrl)}`, { signal: controller.signal });
+    } finally {
+      clearTimeout(timerId);
+    }
     if (!res.ok) {
       const details = (await res.text().catch(() => '')).trim();
       throw new Error(details || `HTTP ${res.status}`);
