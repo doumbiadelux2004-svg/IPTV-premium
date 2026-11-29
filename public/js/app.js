@@ -444,13 +444,56 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  let digitBuffer = '';
+  let digitTimer = null;
+
+  function flushDigitBuffer() {
+    if (digitTimer) {
+      clearTimeout(digitTimer);
+      digitTimer = null;
+    }
+    const raw = digitBuffer;
+    digitBuffer = '';
+    const num = parseInt(raw, 10);
+    if (!Number.isFinite(num) || num < 1) return;
+    if (!Array.isArray(channels) || channels.length === 0) {
+      setStatus('Aucune chaîne chargée.');
+      return;
+    }
+    const idx = num - 1;
+    if (!channels[idx]) {
+      setStatus(`Chaîne n°${num} introuvable (1 à ${channels.length}).`);
+      return;
+    }
+    playChannel(idx);
+    showZapControls();
+  }
+
   document.addEventListener('keydown', (e) => {
     const tag = (e.target && e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-    if (e.key === 'ChannelUp' || e.key === 'MediaTrackNext') {
+
+    if (/^[0-9]$/.test(e.key)) {
+      e.preventDefault();
+      digitBuffer += e.key;
+      if (digitBuffer.length > 4) digitBuffer = digitBuffer.slice(-4);
+      setStatus(`Chaîne n° ${digitBuffer}...`, 1500);
+      showZapControls();
+      if (digitTimer) clearTimeout(digitTimer);
+      digitTimer = setTimeout(flushDigitBuffer, 900);
+      return;
+    }
+
+    if (e.key === 'Enter' && digitBuffer) {
+      e.preventDefault();
+      flushDigitBuffer();
+      return;
+    }
+
+    if (e.key === 'ChannelUp' || e.key === 'MediaTrackNext' || e.key === 'PageUp') {
       e.preventDefault();
       stepChannel(1);
-    } else if (e.key === 'ChannelDown' || e.key === 'MediaTrackPrevious') {
+    } else if (e.key === 'ChannelDown' || e.key === 'MediaTrackPrevious' || e.key === 'PageDown') {
       e.preventDefault();
       stepChannel(-1);
     } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
