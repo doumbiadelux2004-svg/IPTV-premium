@@ -670,11 +670,17 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 
+
+
 // --- LOGIQUE TÉLÉCOMMANDE (Zapping & Liste) ---
 let zappingBuffer = '';
 let zappingTimer = null;
 
 document.addEventListener('keydown', (e) => {
+  // 🛑 SÉCURITÉ : Si l'application n'est pas au premier plan, on ne fait RIEN.
+  // La TV reprend ses droits (changer de source, ouvrir le menu TV, etc.)
+  if (!document.hasFocus()) return;
+
   const tag = (e.target && e.target.tagName || '').toLowerCase();
   // On ignore si on tape dans un champ de texte
   if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
@@ -689,12 +695,12 @@ document.addEventListener('keydown', (e) => {
     zappingTimer = setTimeout(() => {
       const num = parseInt(zappingBuffer, 10);
       if (!isNaN(num) && num > 0 && num <= channels.length) {
-        playChannel(num - 1); // Index commence à 0
+        playChannel(num - 1);
       } else {
         setStatus(`Chaîne ${zappingBuffer} introuvable`);
       }
       zappingBuffer = '';
-    }, 1500); // 1.5s pour taper le 2ème chiffre
+    }, 1500);
   }
 
   // --- 2. BOUTON CH.LIST (et touches L / C / List) ---
@@ -704,14 +710,19 @@ document.addEventListener('keydown', (e) => {
     e.key === 'List' || 
     key === 'l' || 
     key === 'c' || 
-    e.keyCode === 76 || // Touche L
-    e.keyCode === 67 || // Touche C
-    e.keyCode === 1019  // Code courant TV
+    e.keyCode === 76 || // L
+    e.keyCode === 67 || // C
+    e.keyCode === 1019  // Code TV Hisense
   ) {
     e.preventDefault();
     const list = document.getElementById('channel-list');
-    if (list) list.classList.toggle('open');
-    // On retire le focus pour éviter que la touche OK ne bug
-    if (document.activeElement) document.activeElement.blur();
+    if (list) {
+      list.classList.toggle('open');
+      // On force le focus sur la liste pour que les flèches fonctionnent
+      if (list.classList.contains('open')) {
+        const firstChannel = list.querySelector('.channel');
+        if (firstChannel) firstChannel.focus();
+      }
+    }
   }
 });
