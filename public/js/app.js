@@ -251,10 +251,31 @@ function renderFavoritesView() {
 
 document.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('reset') === '1') {
+      IPTVStorage.setPlaylistUrl('');
+      setStatus('URL de playlist réinitialisée.');
+      setPlaylistFeedback('URL de playlist réinitialisée.', false);
+      return;
+    }
     const savedUrl = IPTVStorage.getPlaylistUrl();
     const savedContent = IPTVStorage.getPlaylistContent();
-    if (savedUrl) { document.getElementById('m3u-url').value = savedUrl; loadPlaylistFromUrl(savedUrl); }
-    else if (savedContent) { channels = parseM3U(savedContent); renderChannels(); setStatus(channels.length + ' chaîne(s) chargée(s).'); }
+    const urlInputEl = document.getElementById('m3u-url');
+    if (savedUrl) {
+      if (urlInputEl) urlInputEl.value = savedUrl;
+      const isGlobalIndex = /iptv-org\.github\.io\/iptv\/index\.m3u/i.test(savedUrl);
+      if (isGlobalIndex) {
+        const msg = 'Index mondial iptv-org bloqué au démarrage sur TV (trop volumineux).';
+        setStatus(msg);
+        setPlaylistFeedback(msg, true);
+        return;
+      }
+      loadPlaylistFromUrl(savedUrl);
+    } else if (savedContent) {
+      channels = parseM3U(savedContent);
+      renderChannels();
+      setStatus(channels.length + ' chaîne(s) chargée(s).');
+    }
   }, 1000);
 
   const modal = document.getElementById('settings-modal');
