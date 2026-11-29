@@ -18,13 +18,36 @@ function escapeHTML(str) {
 }
 function setStatus(msg) { if (statusEl) statusEl.textContent = msg; }
 
+
 function enterPlayerFullscreen() {
-  if (playerZone && playerZone.requestFullscreen) return playerZone.requestFullscreen();
-  if (video && video.webkitEnterFullscreen) video.webkitEnterFullscreen();
-  document.body.classList.add('is-fullscreen');
+  // 1. On tente de verrouiller l'orientation en paysage (si supporté)
+  try {
+    if (screen.orientation && screen.orientation.lock) {
+      screen.orientation.lock('landscape').catch(() => {});
+    }
+  } catch(e) {}
+
+  // 2. On passe en plein écran natif sur le conteneur
+  const target = playerZone || video;
+  if (target.requestFullscreen) {
+    return target.requestFullscreen().catch(() => {
+      document.body.classList.add('is-fullscreen');
+    });
+  } else if (target.webkitRequestFullscreen) {
+    target.webkitRequestFullscreen();
+  } else if (video.webkitEnterFullscreen) {
+    video.webkitEnterFullscreen();
+  } else {
+    document.body.classList.add('is-fullscreen');
+  }
   return Promise.resolve();
 }
+
 function exitPlayerFullscreen() {
+  try {
+    if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+  } catch(e) {}
+  
   if (document.exitFullscreen) return document.exitFullscreen();
   if (document.webkitExitFullscreen) document.webkitExitFullscreen();
   document.body.classList.remove('is-fullscreen');

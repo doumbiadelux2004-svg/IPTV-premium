@@ -195,3 +195,24 @@ body.is-fullscreen #video {
   opacity: 0;
   pointer-events: none;
 }
+
+/* --- FIX PLEIN ÉCRAN TV ET ROTATION --- */
+#video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important; /* Garde les proportions sans zoomer */
+  background: #000;
+}
+
+/* Quand on est en plein écran (natif ou simulé) */
+#player-zone:fullscreen,
+#player-zone:-webkit-full-screen,
+body.is-fullscreen #player-zone {
+  width: 100vw !important;
+  height: 100vh !important;
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  z-index: 9999 !important;
+  background: #000 !important;
+}
