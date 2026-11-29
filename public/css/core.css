@@ -229,3 +229,10 @@ main { padding-bottom: 70px; }
 .history-card:hover { background: var(--card-hover); border-color: var(--muted); }
 .history-icon { font-size: 28px; margin-bottom: 10px; }
 .history-name { font-size: 13px; font-weight: 600; color: var(--text); line-height: 1.2; }
+
+body.tv-mode #bottom-nav {
+  display: none;
+}
+body.tv-mode #channel-list {
+  padding-bottom: 16px;
+}
