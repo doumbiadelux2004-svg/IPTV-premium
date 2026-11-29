@@ -84,6 +84,21 @@ function scheduleFullscreenAfterPlay() {
 }
 
 
+
+function blurAfterNonInputClick(e) {
+  const target = e && e.target;
+  if (!target || typeof target.closest !== 'function') return;
+  if (target.closest('input, textarea, select, #channel-list.open, #settings-modal:not(.hidden)')) return;
+  if (target.closest('button, a, [role="button"], .channel') && typeof target.blur === 'function') {
+    setTimeout(() => {
+      if (document.activeElement === target && typeof target.blur === 'function') {
+        try { target.blur(); } catch (_) {}
+      }
+    }, 0);
+  }
+}
+document.addEventListener('click', blurAfterNonInputClick, true);
+
 function isInteractiveElementForOk(el) {
   if (!el || el === document.body || el === document.documentElement) return false;
   if (typeof el.closest === 'function') {
