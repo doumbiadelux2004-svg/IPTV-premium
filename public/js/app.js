@@ -425,3 +425,25 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   setTimeout(renderHomeView, 500);
 });
+
+// --- BOUTON FLOTTANT POUR LA LISTE DES CHAÎNES ---
+document.addEventListener('DOMContentLoaded', () => {
+  const fabBtn = document.getElementById('toggle-channels-btn');
+  const channelList = document.getElementById('channel-list');
+
+  if (fabBtn && channelList) {
+    // Ouvrir / Fermer au clic sur le bouton
+    fabBtn.onclick = (e) => {
+      e.stopPropagation();
+      channelList.classList.toggle('open');
+    };
+
+    // Fermer la liste quand on clique sur une chaîne
+    channelList.addEventListener('click', (e) => {
+      const channelCard = e.target.closest('.channel');
+      if (channelCard) {
+        channelList.classList.remove('open');
+      }
+    });
+  }
+});
