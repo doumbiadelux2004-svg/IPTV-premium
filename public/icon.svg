@@ -1,21 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0a0d14" />
-      <stop offset="100%" stop-color="#1a2235" />
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0f19" />
+      <stop offset="100%" stop-color="#172036" />
     </linearGradient>
-    <linearGradient id="glow" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#3b82f6" />
-      <stop offset="100%" stop-color="#8b5cf6" />
+    <linearGradient id="playGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde047" />
+      <stop offset="100%" stop-color="#eab308" />
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="100" fill="url(#bg)"/>
-  <rect x="96" y="136" width="320" height="200" rx="30" fill="none" stroke="#2a354d" stroke-width="16" />
-  <path d="M 256 336 L 256 400 M 186 400 L 326 400" stroke="#2a354d" stroke-width="20" stroke-linecap="round" />
-  <circle cx="256" cy="236" r="70" fill="url(#glow)" opacity="0.3" />
-  <path d="M 226 186 L 306 236 L 226 286 Z" fill="#facc15" stroke="#facc15" stroke-width="12" stroke-linejoin="round" />
-  <path d="M 60 200 Q 40 236 60 272" fill="none" stroke="#3b82f6" stroke-width="8" stroke-linecap="round" opacity="0.6"/>
-  <path d="M 30 180 Q 0 236 30 292" fill="none" stroke="#3b82f6" stroke-width="8" stroke-linecap="round" opacity="0.3"/>
-  <path d="M 452 200 Q 472 236 452 272" fill="none" stroke="#3b82f6" stroke-width="8" stroke-linecap="round" opacity="0.6"/>
-  <path d="M 482 180 Q 512 236 482 292" fill="none" stroke="#3b82f6" stroke-width="8" stroke-linecap="round" opacity="0.3"/>
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
+  <rect x="76" y="116" width="360" height="240" rx="36" fill="none" stroke="#334155" stroke-width="18" />
+  <line x1="256" y1="356" x2="256" y2="404" stroke="#334155" stroke-width="20" stroke-linecap="round" />
+  <line x1="184" y1="404" x2="328" y2="404" stroke="#334155" stroke-width="20" stroke-linecap="round" />
+  <circle cx="256" cy="236" r="78" fill="#3b82f6" opacity="0.16" />
+  <polygon points="222,182 316,236 222,290" fill="url(#playGrad)" />
 </svg>

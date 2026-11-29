@@ -1,5 +1,5 @@
-const CACHE_NAME = 'iptv-pwa-v21';
-const STATIC_ASSETS = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png'];
+const CACHE_NAME = 'iptv-pwa-v22';
+const STATIC_ASSETS = ['/', '/index.html', '/manifest.json', '/icon.svg', '/icon-192.png?v=3', '/icon-512.png?v=3'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
