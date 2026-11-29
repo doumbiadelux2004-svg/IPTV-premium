@@ -13,8 +13,20 @@ let currentIndex = -1;
 function escapeHTML(str) {
   return String(str).replace(/[&<>'"]/g, tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag));
 }
-function setStatus(msg) { if (statusEl) statusEl.textContent = msg; }
+let statusHideTimer = null;
+function setStatus(msg, autoHideMs = 3000) {
+  if (!statusEl) return;
+  statusEl.textContent = msg;
+  statusEl.style.opacity = '1';
+  clearTimeout(statusHideTimer);
+  if (autoHideMs > 0) {
+    statusHideTimer = setTimeout(() => {
+      statusEl.style.opacity = '0';
+    }, autoHideMs);
+  }
+}
 if (video) {
+  video.addEventListener('playing', () => { if (statusEl) statusEl.style.opacity = '0'; });
   video.addEventListener('error', () => {
     const err = video.error;
     console.error('Video element error:', err);
