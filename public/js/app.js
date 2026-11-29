@@ -34,11 +34,28 @@ if (video) {
   });
 }
 
+
+let channelListAutoHideTimer = null;
+
+function openChannelListFor15s() {
+  if (!channelListEl) return;
+  channelListEl.classList.add('open');
+  if (channelListAutoHideTimer) clearTimeout(channelListAutoHideTimer);
+  channelListAutoHideTimer = setTimeout(() => {
+    channelListAutoHideTimer = null;
+    if (channelListEl) channelListEl.classList.remove('open');
+  }, 15000);
+}
+
 function setTvMode(enabled) {
   document.body.classList.toggle('tv-mode', enabled);
   if (tvModeBtn) tvModeBtn.textContent = enabled ? '📱 Mode Tél' : '📺 Mode TV';
 }
-if (window.innerWidth >= 1200) setTvMode(true);
+setTvMode(true);
+openChannelListFor15s();
+setTimeout(() => {
+  enterPlayerFullscreen().catch(() => {});
+}, 300);
 if (tvModeBtn) tvModeBtn.onclick = () => setTvMode(!document.body.classList.contains('tv-mode'));
 
 
