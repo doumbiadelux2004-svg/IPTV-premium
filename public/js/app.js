@@ -83,6 +83,17 @@ function scheduleFullscreenAfterPlay() {
   }, 5000);
 }
 
+
+function isInteractiveElementForOk(el) {
+  if (!el || el === document.body || el === document.documentElement) return false;
+  if (typeof el.closest === 'function') {
+    return Boolean(
+      el.closest('button, a, input, select, textarea, [role="button"], .channel, #channel-list.open')
+    );
+  }
+  return false;
+}
+
 async function enterPlayerFullscreen() {
   if (!playerZone) return;
   const req = playerZone.requestFullscreen || playerZone.webkitRequestFullscreen || (video && (video.requestFullscreen || video.webkitRequestFullscreen));
@@ -515,6 +526,15 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('keydown', (e) => {
     const tag = (e.target && e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+
+    if (e.key === 'Enter' || e.keyCode === 13) {
+      if (!isInteractiveElementForOk(document.activeElement)) {
+        e.preventDefault();
+        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+          enterPlayerFullscreen().catch(() => {});
+        }
+      }
+    }
 
     if (
       e.key === 'ChannelList' ||
