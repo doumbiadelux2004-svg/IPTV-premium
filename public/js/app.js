@@ -26,7 +26,7 @@ function setStatus(msg, autoHideMs = 3000) {
   }
 }
 if (video) {
-  video.addEventListener('playing', () => { scheduleFullscreenAfterPlay(); if (statusEl) statusEl.style.opacity = '0'; });
+  video.addEventListener('playing', () => { closeChannelListForPlayback(); scheduleFullscreenAfterPlay(); if (statusEl) statusEl.style.opacity = '0'; });
   video.addEventListener('error', () => {
     const err = video.error;
     console.error('Video element error:', err);
@@ -36,6 +36,17 @@ if (video) {
 
 
 let channelListAutoHideTimer = null;
+
+
+function closeChannelListForPlayback() {
+  if (typeof channelListAutoHideTimer !== 'undefined' && channelListAutoHideTimer) {
+    clearTimeout(channelListAutoHideTimer);
+    channelListAutoHideTimer = null;
+  }
+  if (channelListEl) {
+    channelListEl.classList.remove('open');
+  }
+}
 
 function openChannelListFor15s() {
   if (!channelListEl) return;
@@ -173,6 +184,7 @@ function playChannel(index) {
   scheduleFullscreenAfterPlay();
   if (postLoadPlayTimer) { clearTimeout(postLoadPlayTimer); postLoadPlayTimer = null; }
   currentIndex = index;
+  closeChannelListForPlayback();
   const ch = channels[index];
   IPTVStorage.addHistory(ch);
   setStatus(`Chargement de : ${ch.name}...`);
@@ -503,6 +515,20 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('keydown', (e) => {
     const tag = (e.target && e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+
+    if (
+      e.key === 'ChannelList' ||
+      e.key === 'List' ||
+      e.key === 'ContextMenu' ||
+      e.keyCode === 1019 ||
+      e.keyCode === 458
+    ) {
+      e.preventDefault();
+      if (channelListEl) {
+        channelListEl.classList.toggle('open');
+      }
+      return;
+    }
 
     if (/^[0-9]$/.test(e.key)) {
       e.preventDefault();
