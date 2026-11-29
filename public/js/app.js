@@ -1,3 +1,12 @@
+function isInteractiveElementForOk(el) {
+  if (!el) return false;
+  const tag = el.tagName.toLowerCase();
+  if (tag === "input" || tag === "textarea" || tag === "select") return true;
+  if (tag === "button" || tag === "a") return true;
+  if (el.closest(".modal") || el.closest("#channel-list")) return true;
+  return false;
+}
+
 const video = document.getElementById('video');
 const playerZone = document.getElementById('player-zone');
 const channelListEl = document.getElementById('channel-list');

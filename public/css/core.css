@@ -236,3 +236,24 @@ body.tv-mode #bottom-nav {
 body.tv-mode #channel-list {
   padding-bottom: 16px;
 }
+
+/* TV FIX GLOBAL */
+html, body {
+  width: 100vw !important;
+  height: 100vh !important;
+  overflow: hidden !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+#view-live {
+  height: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+body.tv-mode #bottom-nav {
+  display: none !important;
+}
+#player-zone {
+  flex: 1 !important;
+  overflow: hidden !important;
+}
