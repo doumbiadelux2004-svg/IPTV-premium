@@ -14,6 +14,13 @@ function escapeHTML(str) {
   return String(str).replace(/[&<>'"]/g, tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag));
 }
 function setStatus(msg) { if (statusEl) statusEl.textContent = msg; }
+if (video) {
+  video.addEventListener('error', () => {
+    const err = video.error;
+    console.error('Video element error:', err);
+    if (err) setStatus(`Erreur vidéo (code ${err.code}) : ${err.message || 'source non supportée'}`);
+  });
+}
 
 function setTvMode(enabled) {
   document.body.classList.toggle('tv-mode', enabled);
@@ -88,18 +95,20 @@ function playChannel(index) {
   video.pause(); video.removeAttribute('src'); video.load();
   const bufferVal = bufferInput ? parseInt(bufferInput.value, 10) : 45;
   
+  const streamUrl = `/proxy?url=${encodeURIComponent(ch.url)}`;
   if (video.canPlayType('application/vnd.apple.mpegurl')) {
-    video.src = ch.url;
+    video.src = streamUrl;
     video.play().catch(e => setStatus(`Erreur lecture : ${e.message}`));
   } else if (Hls.isSupported()) {
-    const streamUrl = `/proxy?url=${encodeURIComponent(ch.url)}`;
     hls = new Hls({ maxBufferLength: bufferVal });
     hls.loadSource(streamUrl); hls.attachMedia(video);
     hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(e => setStatus(`Erreur lecture : ${e.message}`)));
     hls.on(Hls.Events.ERROR, (event, data) => {
+      console.error('HLS Error:', data);
       if (data.fatal) {
-        setStatus(`Erreur flux (${data.type}) : ${data.details}`);
+        setStatus(`Erreur flux (${data.type} / ${data.details}) - code: ${data.response ? data.response.code : ''}`);
         if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
+        else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
       }
     });
   } else { setStatus("HLS non supporté."); }
