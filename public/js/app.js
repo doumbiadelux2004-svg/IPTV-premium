@@ -178,9 +178,20 @@ document.addEventListener('DOMContentLoaded', () => {
   const modal = document.getElementById('settings-modal');
   const openBtn = document.getElementById('open-settings-btn');
   const closeBtn = document.getElementById('close-settings-btn');
-  if (openBtn) openBtn.onclick = () => modal.classList.remove('hidden');
-  if (closeBtn) closeBtn.onclick = () => modal.classList.add('hidden');
-  if (modal) modal.onclick = (e) => { if (e.target === modal) modal.classList.add('hidden'); };
+  if (openBtn) openBtn.onclick = () => {
+    modal.classList.remove('hidden');
+    if (channelListEl) { channelListEl.classList.remove('open'); channelListEl.classList.add('hidden'); }
+  };
+  if (closeBtn) closeBtn.onclick = () => {
+    modal.classList.add('hidden');
+    if (channelListEl) channelListEl.classList.remove('hidden');
+  };
+  if (modal) modal.onclick = (e) => {
+    if (e.target === modal) {
+      modal.classList.add('hidden');
+      if (channelListEl) channelListEl.classList.remove('hidden');
+    }
+  };
 
   const loadBtn = document.getElementById('load-url-btn');
   if (loadBtn) loadBtn.onclick = () => loadPlaylistFromUrl(document.getElementById('m3u-url').value.trim());
@@ -192,7 +203,7 @@ document.addEventListener('DOMContentLoaded', () => {
     reader.onload = () => {
       const content = String(reader.result || '');
       channels = parseM3U(content); renderChannels(); IPTVStorage.setPlaylistContent(content);
-      setStatus(channels.length + ' chaîne(s) chargée(s).'); modal.classList.add('hidden');
+      setStatus(channels.length + ' chaîne(s) chargée(s).'); modal.classList.add('hidden'); if (channelListEl) channelListEl.classList.remove('hidden');
     };
     reader.readAsText(file);
   };
@@ -216,7 +227,9 @@ document.addEventListener('DOMContentLoaded', () => {
   if (settingsNavBtn && modal) {
     settingsNavBtn.onclick = () => {
       navItems.forEach(i => i.classList.remove('active'));
-      settingsNavBtn.classList.add('active'); modal.classList.remove('hidden');
+      settingsNavBtn.classList.add('active');
+      modal.classList.remove('hidden');
+      if (channelListEl) { channelListEl.classList.remove('open'); channelListEl.classList.add('hidden'); }
     };
   }
 
