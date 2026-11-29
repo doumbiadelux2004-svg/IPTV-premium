@@ -122,8 +122,25 @@ function renderChannels() {
   channelListEl.appendChild(fragment);
 }
 
+let postLoadPlayTimer = null;
+let manualChannelSelected = false;
+
+function scheduleAutoPlayFirstAfterLoad() {
+  if (manualChannelSelected || currentIndex !== -1) return;
+  if (!Array.isArray(channels) || channels.length === 0) return;
+  if (postLoadPlayTimer) clearTimeout(postLoadPlayTimer);
+  postLoadPlayTimer = setTimeout(() => {
+    postLoadPlayTimer = null;
+    if (!manualChannelSelected && currentIndex === -1 && Array.isArray(channels) && channels.length > 0) {
+      playChannel(0);
+    }
+  }, 10000);
+}
+
 function playChannel(index) {
   if (!channels[index]) return;
+  manualChannelSelected = true;
+  if (postLoadPlayTimer) { clearTimeout(postLoadPlayTimer); postLoadPlayTimer = null; }
   currentIndex = index;
   const ch = channels[index];
   IPTVStorage.addHistory(ch);
@@ -185,6 +202,7 @@ async function loadPlaylistFromUrl(url) {
     const text = await res.text();
     channels = parseM3U(text);
     renderChannels();
+    scheduleAutoPlayFirstAfterLoad();
     IPTVStorage.setPlaylistUrl(cleanUrl);
     const msgOk = `${channels.length} chaîne(s) chargée(s).`;
     setStatus(msgOk);
@@ -274,6 +292,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (savedContent) {
       channels = parseM3U(savedContent);
       renderChannels();
+      scheduleAutoPlayFirstAfterLoad();
       setStatus(channels.length + ' chaîne(s) chargée(s).');
     }
   }, 1000);
@@ -316,6 +335,7 @@ document.addEventListener('DOMContentLoaded', () => {
     reader.onload = () => {
       const content = String(reader.result || '');
       channels = parseM3U(content); renderChannels(); IPTVStorage.setPlaylistContent(content);
+      scheduleAutoPlayFirstAfterLoad();
       setStatus(channels.length + ' chaîne(s) chargée(s).'); modal.classList.add('hidden'); if (channelListEl) channelListEl.classList.remove('hidden');
     };
     reader.readAsText(file);
