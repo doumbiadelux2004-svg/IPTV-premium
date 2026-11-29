@@ -478,9 +478,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  const fabBtn = document.getElementById('toggle-channels-btn');
-  if (fabBtn && channelListEl) {
-    fabBtn.onclick = (e) => { e.stopPropagation(); channelListEl.classList.toggle('open'); };
+  ;
     channelListEl.addEventListener('click', (e) => { if (e.target.closest('.channel')) channelListEl.classList.remove('open'); });
   }
 
