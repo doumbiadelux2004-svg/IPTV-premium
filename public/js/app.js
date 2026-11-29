@@ -1,3 +1,4 @@
+let fullscreenTimer = null;
 function isInteractiveElementForOk(el) {
   if (!el) return false;
   const tag = el.tagName.toLowerCase();
@@ -214,6 +215,17 @@ function scheduleAutoPlayFirstAfterLoad() {
 }
 
 function playChannel(index) {
+  // Annuler l'ancien timer si on change de chaîne rapidement
+  if (fullscreenTimer) clearTimeout(fullscreenTimer);
+  
+  // Programmer le plein écran 7s après le lancement de la chaîne
+  fullscreenTimer = setTimeout(() => {
+    const isFullscreen = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    if (!isFullscreen) {
+      if (typeof enterPlayerFullscreen === 'function') enterPlayerFullscreen().catch(() => {});
+    }
+  }, 7000);
+
   if (!channels[index]) return;
   manualChannelSelected = true;
   scheduleFullscreenAfterPlay();
@@ -657,26 +669,49 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
-// --- PLEIN ÉCRAN AUTOMATIQUE (7 secondes après le lancement) ---
-document.addEventListener('DOMContentLoaded', () => {
-  setTimeout(() => {
-    // On ne le fait que si on est sur l'écran "Direct" (pas sur Accueil ou Paramètres)
-    const liveView = document.getElementById('view-live');
-    if (liveView && liveView.classList.contains('active')) {
-      const isFullscreen = !!(document.fullscreenElement || document.webkitFullscreenElement);
-      
-      if (!isFullscreen) {
-        if (typeof enterPlayerFullscreen === 'function') {
-          // On tente le vrai plein écran natif
-          enterPlayerFullscreen().catch(() => {
-            // Si la TV bloque, on force le mode immersif CSS (cache la navigation)
-            document.body.classList.add('is-fullscreen');
-          });
-        } else {
-          // Fallback de sécurité
-          document.body.classList.add('is-fullscreen');
-        }
+
+// --- LOGIQUE TÉLÉCOMMANDE (Zapping & Liste) ---
+let zappingBuffer = '';
+let zappingTimer = null;
+
+document.addEventListener('keydown', (e) => {
+  const tag = (e.target && e.target.tagName || '').toLowerCase();
+  // On ignore si on tape dans un champ de texte
+  if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+
+  // --- 1. ZAPPING NUMÉRIQUE (0 à 9) ---
+  if (e.key >= '0' && e.key <= '9') {
+    e.preventDefault();
+    zappingBuffer += e.key;
+    setStatus(`Zapping : ${zappingBuffer}`);
+
+    if (zappingTimer) clearTimeout(zappingTimer);
+    zappingTimer = setTimeout(() => {
+      const num = parseInt(zappingBuffer, 10);
+      if (!isNaN(num) && num > 0 && num <= channels.length) {
+        playChannel(num - 1); // Index commence à 0
+      } else {
+        setStatus(`Chaîne ${zappingBuffer} introuvable`);
       }
-    }
-  }, 7000); // 7000 millisecondes = 7 secondes
+      zappingBuffer = '';
+    }, 1500); // 1.5s pour taper le 2ème chiffre
+  }
+
+  // --- 2. BOUTON CH.LIST (et touches L / C / List) ---
+  const key = e.key ? e.key.toLowerCase() : '';
+  if (
+    e.key === 'ChannelList' || 
+    e.key === 'List' || 
+    key === 'l' || 
+    key === 'c' || 
+    e.keyCode === 76 || // Touche L
+    e.keyCode === 67 || // Touche C
+    e.keyCode === 1019  // Code courant TV
+  ) {
+    e.preventDefault();
+    const list = document.getElementById('channel-list');
+    if (list) list.classList.toggle('open');
+    // On retire le focus pour éviter que la touche OK ne bug
+    if (document.activeElement) document.activeElement.blur();
+  }
 });
