@@ -168,7 +168,10 @@ async function loadPlaylistFromUrl(url) {
   setPlaylistFeedback(msgStart, false);
   try {
     const res = await fetch(`/proxy?url=${encodeURIComponent(cleanUrl)}`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      const details = (await res.text().catch(() => '')).trim();
+      throw new Error(details || `HTTP ${res.status}`);
+    }
     const text = await res.text();
     channels = parseM3U(text);
     renderChannels();
