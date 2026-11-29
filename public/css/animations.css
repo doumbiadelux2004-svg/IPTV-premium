@@ -1,0 +1,66 @@
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cinematicGlow {
+  0%, 100% {
+    box-shadow: 0 0 8px rgba(250,204,21,.08);
+  }
+  50% {
+    box-shadow: 0 0 22px rgba(250,204,21,.28);
+  }
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: .5;
+    transform: scale(.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+header {
+  animation: fadeIn .6s ease both;
+}
+
+#player-zone {
+  animation: fadeIn .8s ease both;
+}
+
+.channel {
+  animation: fadeIn .35s ease both;
+}
+
+.channel.active {
+  animation: cinematicGlow 2.5s ease-in-out infinite;
+}
+
+#status {
+  transition: opacity .3s ease, color .3s ease;
+}
+
+button:focus-visible,
+.channel:focus-visible {
+  outline: 2px solid #facc15;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

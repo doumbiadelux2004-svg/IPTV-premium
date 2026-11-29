@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#161b22" />
+  <title>IPTV Premium</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --card: #21262d;
+      --border: #30363d;
+      --text: #f0f6fc;
+      --muted: #8b949e;
+      --accent: #facc15;
+      --active: #1f6feb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    header {
+      padding: 10px 14px;
+      background: var(--panel);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+    }
+    input, button, select {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 14px;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover {
+      border-color: var(--accent);
+    }
+    button:focus-visible, input:focus-visible, .channel:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+    main {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      flex-direction: row;
+    }
+    @media (max-width: 768px) {
+      main { flex-direction: column; }
+      aside { max-height: 38vh; width: 100% !important; border-left: none !important; border-top: 1px solid var(--border); }
+    }
+    #player-zone {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: #000;
+      min-width: 0;
+    }
+    video {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      object-fit: contain;
+      background: #000;
+    }
+    aside {
+      width: 310px;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 10px;
+    }
+    .channel {
+      padding: 11px 12px;
+      margin-bottom: 8px;
+      background: var(--card);
+      border: 1px solid transparent;
+      border-radius: 8px;
+      cursor: pointer;
+      line-height: 1.35;
+    }
+    .channel.active {
+      background: var(--active);
+      border-color: #58a6ff;
+    }
+    #status {
+      font-size: 13px;
+      color: var(--muted);
+      padding: 8px 14px;
+      background: var(--bg);
+      border-top: 1px solid var(--border);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Mode TV : plus lisible à distance et plus facile à parcourir à la télécommande */
+    body.tv-mode header {
+      padding: 14px 18px;
+      gap: 12px;
+    }
+    body.tv-mode input, body.tv-mode button {
+      font-size: 18px;
+      padding: 12px 16px;
+      border-radius: 10px;
+    }
+    body.tv-mode aside {
+      width: 380px;
+      padding: 14px;
+    }
+    body.tv-mode .channel {
+      font-size: 19px;
+      padding: 16px 14px;
+      margin-bottom: 10px;
+      border-radius: 10px;
+    }
+    body.tv-mode #status {
+      font-size: 16px;
+      padding: 12px 18px;
+    }
+  </style>
+<link rel="stylesheet" href="./css/core.css">
+<link rel="stylesheet" href="./css/player.css">
+<link rel="stylesheet" href="./css/tv-mode.css">
+<link rel="stylesheet" href="./css/animations.css">
+<script src="./js/storage.js"></script>
+</head>
+<body>
+  <header>
+    <input id="m3u-url" type="text" placeholder="URL playlist .m3u / .m3u8" style="flex:1; min-width:160px;" />
+    <button id="load-url-btn" type="button">Charger URL</button>
+    <button id="voice-btn" type="button">🎤 Vocal (FR)</button>
+    <button id="tv-mode-btn" type="button">📺 Mode TV</button>
+    <button id="fullscreen-btn" type="button">⛶ Plein écran</button>
+    <input id="m3u-file" type="file" accept=".m3u,.m3u8" />
+    <label style="font-size:13px;">
+      Tampon (s):
+      <input id="buffer-sec" type="number" value="45" min="5" max="120" style="width:72px;" />
+    </label>
+  </header>
+
+  <main>
+    <div id="player-zone">
+      <video id="video" controls autoplay playsinline></video>
+      <div id="status">Prêt. Charge une playlist .m3u ou .m3u8.</div>
+    </div>
+    <aside id="channel-list" aria-label="Liste des chaînes"></aside>
+  </main>
+
+  <script>
+    const video = document.getElementById('video');
+    const playerZone = document.getElementById('player-zone');
+    const channelListEl = document.getElementById('channel-list');
+    const statusEl = document.getElementById('status');
+    const bufferInput = document.getElementById('buffer-sec');
+    const voiceBtn = document.getElementById('voice-btn');
+    const tvModeBtn = document.getElementById('tv-mode-btn');
+    const fullscreenBtn = document.getElementById('fullscreen-btn');
+    let hls = null;
+    let channels = [];
+    let currentIndex = -1;
+
+    function setTvMode(enabled) {
+      document.body.classList.toggle('tv-mode', enabled);
+      tvModeBtn.textContent = enabled ? '📱 Mode Tél' : '📺 Mode TV';
+    }
+
+    // Active automatiquement le mode TV sur grand écran par défaut
+    if (window.innerWidth >= 1200) {
+      setTvMode(true);
+    }
+
+    tvModeBtn.onclick = () => {
+      setTvMode(!document.body.classList.contains('tv-mode'));
+    };
+
+    fullscreenBtn.onclick = async () => {
+      try {
+        if (!document.fullscreenElement) {
+          await (playerZone.requestFullscreen ? playerZone.requestFullscreen() : video.requestFullscreen());
+        } else {
+          await document.exitFullscreen();
+        }
+      } catch (err) {
+        setStatus(`Plein écran indisponible : ${err.message}`);
+      }
+    };
+
+    function setStatus(msg) {
+      statusEl.textContent = msg;
+    }
+
+    function parseM3U(content) {
+      const lines = content.split(/\r?\n/);
+      const parsed = [];
+      let currentName = '';
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) continue;
+        if (line.startsWith('#EXTINF:')) {
+          const commaIdx = line.lastIndexOf(',');
+          currentName = commaIdx !== -1 ? line.slice(commaIdx + 1).trim() : 'Chaîne';
+        } else if (!line.startsWith('#')) {
+          parsed.push({
+            name: currentName || `Chaîne ${parsed.length + 1}`,
+            url: line
+          });
+          currentName = '';
+        }
+      }
+      return parsed;
+    }
+
+    function renderChannels() {
+      channelListEl.innerHTML = '';
+      channels.forEach((ch, idx) => {
+        const div = document.createElement('div');
+        div.className = 'channel' + (idx === currentIndex ? ' active' : '');
+        div.tabIndex = 0;
+        
+        const name = document.createElement('span');
+        name.textContent = `${idx + 1}. ${ch.name}`;
+
+        const favorite = document.createElement('button');
+        favorite.type = 'button';
+        favorite.className = 'favorite-btn';
+        favorite.textContent = IPTVStorage.getFavorites().some(item => item.url === ch.url) ? '★' : '☆';
+        favorite.onclick = (e) => {
+          e.stopPropagation();
+          IPTVStorage.toggleFavorite(ch);
+          renderChannels();
+        };
+
+        div.appendChild(name);
+        div.appendChild(favorite);
+
+        div.onclick = () => playChannel(idx);
+        div.onkeydown = (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            playChannel(idx);
+          }
+        };
+        channelListEl.appendChild(div);
+      });
+
+      const activeEl = channelListEl.querySelector('.channel.active');
+      if (activeEl) {
+        activeEl.scrollIntoView({ block: 'nearest' });
+      }
+    }
+
+    function playChannel(idx) {
+      if (idx < 0 || idx >= channels.length) return;
+      currentIndex = idx;
+      renderChannels();
+
+      const ch = channels[idx];
+      const targetSec = Math.max(5, Number(bufferInput.value) || 45);
+      const proxiedUrl = `/proxy?url=${encodeURIComponent(ch.url)}`;
+
+      setStatus(`Chargement : ${ch.name} (cible tampon : ${targetSec}s)...`);
+
+      if (hls) {
+        hls.destroy();
+        hls = null;
+      }
+
+      if (window.Hls && Hls.isSupported()) {
+        hls = new Hls({
+          maxBufferLength: targetSec,
+          maxMaxBufferLength: targetSec + 30,
+          maxBufferSize: 60 * 1000 * 1000,
+          liveSyncDuration: Math.min(targetSec, 45),
+          liveMaxLatencyDuration: targetSec + 30,
+          fragLoadingMaxRetry: 6,
+          fragLoadingRetryDelay: 1000,
+          lowLatencyMode: false
+        });
+        hls.loadSource(proxiedUrl);
+        hls.attachMedia(video);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          video.play().catch(() => {});
+          setStatus(`Lecture : ${ch.name} | Tampon cible : ${targetSec}s`);
+        });
+        hls.on(Hls.Events.ERROR, (_, data) => {
+          if (data.fatal) {
+            setStatus(`Erreur flux (${data.type} - ${data.details}). Vérifie le lien ou le serveur.`);
+          }
+        });
+      } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = proxiedUrl;
+        video.play().catch(() => {});
+      } else {
+        setStatus('HLS non supporté par ce navigateur.');
+      }
+    }
+
+    async function loadPlaylistFromUrl(url) {
+      if (!url) return;
+      setStatus('Téléchargement de la playlist...');
+      try {
+        const res = await fetch(`/proxy?url=${encodeURIComponent(url)}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        channels = parseM3U(text);
+        renderChannels();
+        setStatus(`${channels.length} chaîne(s) chargée(s).`);
+        setStatus(channels.length + ' chaîne(s) prêtes. Choisissez-en une.');
+        IPTVStorage.setPlaylistUrl(url);
+      } catch (err) {
+        setStatus(`Échec chargement playlist : ${err.message}`);
+      }
+    }
+
+    function handleVoiceCommand(transcript) {
+      const clean = transcript.toLowerCase().trim();
+      setStatus(`Vocal entendu : "${transcript}"`);
+
+      if (clean.includes('chaîne suivante') || clean.includes('suivante')) {
+        if (channels.length > 0) playChannel((currentIndex + 1) % channels.length);
+        return;
+      }
+      if (clean.includes('chaîne précédente') || clean.includes('précédente')) {
+        if (channels.length > 0) playChannel((currentIndex - 1 + channels.length) % channels.length);
+        return;
+      }
+
+      const foundIdx = channels.findIndex((c) => c.name.toLowerCase().includes(clean));
+      if (foundIdx !== -1) {
+        playChannel(foundIdx);
+      } else {
+        setStatus(`Aucune chaîne trouvée pour "${transcript}".`);
+      }
+    }
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      voiceBtn.disabled = true;
+      voiceBtn.textContent = '🎤 Vocal indisponible';
+    } else {
+      const rec = new SpeechRec();
+      rec.lang = 'fr-FR';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+
+      voiceBtn.onclick = () => {
+        setStatus('Écoute en français... parle maintenant.');
+        try {
+          rec.start();
+        } catch (e) {
+          setStatus(`Micro déjà actif ou non disponible : ${e.message}`);
+        }
+      };
+
+      rec.onresult = (event) => {
+        const text = event.results[0][0].transcript;
+        handleVoiceCommand(text);
+      };
+
+      rec.onerror = (event) => {
+        setStatus(`Erreur vocale : ${event.error}`);
+      };
+    }
+
+    setTimeout(() => {
+      const savedUrl = IPTVStorage.getPlaylistUrl();
+      const savedContent = IPTVStorage.getPlaylistContent();
+      
+      if (savedUrl) {
+        document.getElementById('m3u-url').value = savedUrl;
+        loadPlaylistFromUrl(savedUrl);
+      } else if (savedContent) {
+        channels = parseM3U(savedContent);
+        renderChannels();
+        setStatus(channels.length + ' chaîne(s) chargée(s) depuis le fichier local.');
+        setStatus(channels.length + ' chaîne(s) prêtes. Choisissez-en une.');
+      }
+    }, 1000);
+
+    document.getElementById('load-url-btn').onclick = () => {
+      loadPlaylistFromUrl(document.getElementById('m3u-url').value.trim());
+    };
+
+    document.getElementById('m3u-file').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const content = String(reader.result || '');
+        channels = parseM3U(content);
+        renderChannels();
+        IPTVStorage.setPlaylistContent(content);
+        setStatus(`${channels.length} chaîne(s) importée(s) depuis ${file.name}.`);
+        setStatus(channels.length + ' chaîne(s) prêtes. Choisissez-en une.');
+        IPTVStorage.setPlaylistUrl(url);
+      };
+      reader.readAsText(file);
+    };
+
+    document.addEventListener('keydown', (e) => {
+      if (document.activeElement && ['INPUT'].includes(document.activeElement.tagName)) return;
+      if (e.key === 'ArrowDown' && channels.length > 0) {
+        e.preventDefault();
+        playChannel((currentIndex + 1) % channels.length);
+      } else if (e.key === 'ArrowUp' && channels.length > 0) {
+        e.preventDefault();
+        playChannel((currentIndex - 1 + channels.length) % channels.length);
+      } else if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        fullscreenBtn.click();
+      }
+    });
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch((err) => console.error('SW error:', err));
+      });
+    }
+  </script>
+<script src="./js/sound.js"></script>
+<script src="./js/voice.js"></script>
+<script src="./js/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+body.tv-mode {
+  background: #05070b;
+}
+
+body.tv-mode header {
+  padding: 18px 24px;
+  gap: 14px;
+}
+
+body.tv-mode input,
+body.tv-mode button {
+  font-size: 18px;
+  padding: 14px 18px;
+}
+
+body.tv-mode aside {
+  width: 400px;
+  padding: 18px;
+}
+
+body.tv-mode .channel {
+  font-size: 20px;
+  padding: 19px;
+  margin-bottom: 12px;
+}
+
+body.tv-mode .channel.active {
+  border-width: 2px;
+}
+
+body.tv-mode button:focus,
+body.tv-mode input:focus,
+body.tv-mode .channel:focus {
+  outline: 3px solid #facc15;
+  outline-offset: 4px;
+}
+
+body.tv-mode #status {
+  font-size: 17px;
+  padding: 14px 20px;
+}
+
+@media (max-width: 768px) {
+  body.tv-mode aside {
+    width: 100% !important;
+  }
+}
