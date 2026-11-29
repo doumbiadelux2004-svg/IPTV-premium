@@ -218,3 +218,9 @@
     bottom: 0;
   }
 }
+
+/* Ajustement de la position du bouton flottant */
+.fab-btn {
+  bottom: 80px !important; 
+  right: 16px !important;
+}
