@@ -411,17 +411,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function showZapControls() {
     if (!playerZone) return;
+    playerZone.classList.remove('zap-hidden');
     playerZone.classList.add('zap-visible');
     clearTimeout(zapHideTimer);
     zapHideTimer = setTimeout(() => {
-      if (
-        playerZone &&
-        document.activeElement !== prevBtn &&
-        document.activeElement !== nextBtn
-      ) {
-        playerZone.classList.remove('zap-visible');
+      if (!playerZone) return;
+      if (document.activeElement === prevBtn || document.activeElement === nextBtn) {
+        try { document.activeElement.blur(); } catch (_) {}
       }
-    }, 4000);
+      playerZone.classList.remove('zap-visible');
+      playerZone.classList.add('zap-hidden');
+    }, 5000);
   }
 
   function stepChannel(delta) {
