@@ -95,7 +95,10 @@
 
 /* --- FAB BOUTON PLEIN ECRAN --- */
 .fab-btn { display: none !important; bottom: 80px !important; right: 16px !important; }
-body.is-fullscreen .fab-btn { display: flex !important; }
+body.is-fullscreen .fab-btn { opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
+body.is-fullscreen #player-zone:hover .fab-btn,
+body.is-fullscreen #custom-video-controls.show-controls ~ .fab-btn,
+body.is-fullscreen .fab-btn.visible { opacity: 1; pointer-events: auto; display: flex !important; }
 
 /* --- LAYOUT MOBILE (Vidéo 35%, Liste 65%) --- */
 @media (max-width: 768px) {

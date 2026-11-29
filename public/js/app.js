@@ -243,4 +243,27 @@ document.addEventListener('DOMContentLoaded', () => {
     fabBtn.onclick = (e) => { e.stopPropagation(); channelListEl.classList.toggle('open'); };
     channelListEl.addEventListener('click', (e) => { if (e.target.closest('.channel')) channelListEl.classList.remove('open'); });
   }
+
+  let fabHideTimer = null;
+  function revealFabBtn() {
+    if (!fabBtn || !document.body.classList.contains('is-fullscreen')) return;
+    fabBtn.classList.add('visible');
+    clearTimeout(fabHideTimer);
+    fabHideTimer = setTimeout(() => {
+      if (!channelListEl || !channelListEl.classList.contains('open')) {
+        fabBtn.classList.remove('visible');
+      }
+    }, 3500);
+  }
+  if (playerZone && fabBtn) {
+    ['pointerdown', 'pointermove', 'touchstart'].forEach(ev => {
+      playerZone.addEventListener(ev, revealFabBtn, { passive: true });
+    });
+  }
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && fabBtn) {
+      clearTimeout(fabHideTimer);
+      fabBtn.classList.remove('visible');
+    }
+  });
 });
