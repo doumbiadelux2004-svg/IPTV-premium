@@ -656,3 +656,27 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 });
+
+// --- PLEIN ÉCRAN AUTOMATIQUE (7 secondes après le lancement) ---
+document.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => {
+    // On ne le fait que si on est sur l'écran "Direct" (pas sur Accueil ou Paramètres)
+    const liveView = document.getElementById('view-live');
+    if (liveView && liveView.classList.contains('active')) {
+      const isFullscreen = !!(document.fullscreenElement || document.webkitFullscreenElement);
+      
+      if (!isFullscreen) {
+        if (typeof enterPlayerFullscreen === 'function') {
+          // On tente le vrai plein écran natif
+          enterPlayerFullscreen().catch(() => {
+            // Si la TV bloque, on force le mode immersif CSS (cache la navigation)
+            document.body.classList.add('is-fullscreen');
+          });
+        } else {
+          // Fallback de sécurité
+          document.body.classList.add('is-fullscreen');
+        }
+      }
+    }
+  }, 7000); // 7000 millisecondes = 7 secondes
+});
