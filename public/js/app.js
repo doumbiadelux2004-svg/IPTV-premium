@@ -150,18 +150,41 @@ function playChannel(index) {
   } else { setStatus("HLS non supporté."); }
 }
 
+function setPlaylistFeedback(msg, isError = false) {
+  const el = document.getElementById('playlist-feedback');
+  if (!el) return;
+  el.textContent = msg || '';
+  el.style.color = isError ? '#f87171' : '#93c5fd';
+}
+
 async function loadPlaylistFromUrl(url) {
-  if (!url) return;
-  setStatus('Téléchargement de la playlist...');
+  const cleanUrl = String(url || '').trim();
+  if (!cleanUrl) {
+    setPlaylistFeedback('Entre une URL .m3u ou .m3u8 valide.', true);
+    return;
+  }
+  const msgStart = 'Téléchargement de la playlist...';
+  setStatus(msgStart);
+  setPlaylistFeedback(msgStart, false);
   try {
-    const res = await fetch(`/proxy?url=${encodeURIComponent(url)}`);
+    const res = await fetch(`/proxy?url=${encodeURIComponent(cleanUrl)}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const text = await res.text();
     channels = parseM3U(text);
     renderChannels();
-    setStatus(`${channels.length} chaîne(s) chargée(s).`);
-    IPTVStorage.setPlaylistUrl(url);
-  } catch (err) { setStatus(`Échec chargement playlist : ${err.message}`); }
+    IPTVStorage.setPlaylistUrl(cleanUrl);
+    const msgOk = `${channels.length} chaîne(s) chargée(s).`;
+    setStatus(msgOk);
+    setPlaylistFeedback(msgOk, false);
+    const modal = document.getElementById('settings-modal');
+    const channelListEl = document.getElementById('channel-list');
+    if (modal) modal.classList.add('hidden');
+    if (channelListEl) channelListEl.classList.remove('hidden');
+  } catch (err) {
+    const msgErr = `Échec chargement playlist : ${err.message}`;
+    setStatus(msgErr);
+    setPlaylistFeedback(msgErr, true);
+  }
 }
 
 function renderHomeView() {
@@ -239,8 +262,18 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
+  const urlInput = document.getElementById('m3u-url');
   const loadBtn = document.getElementById('load-url-btn');
-  if (loadBtn) loadBtn.onclick = () => loadPlaylistFromUrl(document.getElementById('m3u-url').value.trim());
+  const triggerUrlLoad = () => loadPlaylistFromUrl(urlInput ? urlInput.value : '');
+  if (loadBtn) loadBtn.onclick = triggerUrlLoad;
+  if (urlInput) {
+    urlInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.keyCode === 13) {
+        e.preventDefault();
+        triggerUrlLoad();
+      }
+    });
+  }
   
   const fileInput = document.getElementById('m3u-file');
   if (fileInput) fileInput.onchange = (e) => {
