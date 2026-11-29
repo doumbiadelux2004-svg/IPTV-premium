@@ -121,3 +121,41 @@ body.is-fullscreen #channel-list {
   display: flex !important; border-top: 1px solid var(--border) !important;
 }
 body.is-fullscreen #channel-list.open { bottom: 0 !important; }
+
+/* --- PLEIN ECRAN MOBILE, ROTATION & RETOUR ARRIERE --- */
+#fs-back-btn {
+  display: none;
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  z-index: 150;
+  background: rgba(18, 24, 36, 0.85);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+body.is-fullscreen #fs-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+body.is-fullscreen #player-zone {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  z-index: 120 !important;
+  background: #000 !important;
+}
+body.is-fullscreen #video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}

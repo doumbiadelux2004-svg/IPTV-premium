@@ -41,13 +41,37 @@ function setTvMode(enabled) {
 if (window.innerWidth >= 1200) setTvMode(true);
 if (tvModeBtn) tvModeBtn.onclick = () => setTvMode(!document.body.classList.contains('tv-mode'));
 
+
+async function enterPlayerFullscreen() {
+  if (!playerZone) return;
+  const req = playerZone.requestFullscreen || playerZone.webkitRequestFullscreen || (video && (video.requestFullscreen || video.webkitRequestFullscreen));
+  if (req) await req.call(playerZone.requestFullscreen ? playerZone : video);
+  try {
+    if (screen.orientation && typeof screen.orientation.lock === 'function') {
+      await screen.orientation.lock('landscape');
+    }
+  } catch (_) {}
+}
+
+async function exitPlayerFullscreen() {
+  try {
+    if (screen.orientation && typeof screen.orientation.unlock === 'function') {
+      screen.orientation.unlock();
+    }
+  } catch (_) {}
+  const exit = document.exitFullscreen || document.webkitExitFullscreen;
+  if (exit && (document.fullscreenElement || document.webkitFullscreenElement)) {
+    await exit.call(document);
+  }
+}
+
 if (fullscreenBtn) {
   fullscreenBtn.onclick = async () => {
     try {
-      if (!document.fullscreenElement) {
-        await (playerZone.requestFullscreen ? playerZone.requestFullscreen() : video.requestFullscreen());
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        await enterPlayerFullscreen();
       } else {
-        await document.exitFullscreen();
+        await exitPlayerFullscreen();
       }
     } catch (err) { setStatus(`Plein écran indisponible : ${err.message}`); }
   };
@@ -255,9 +279,26 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
+  let fsBackBtn = document.getElementById('fs-back-btn');
+  if (!fsBackBtn) {
+    fsBackBtn = document.createElement('button');
+    fsBackBtn.id = 'fs-back-btn';
+    fsBackBtn.type = 'button';
+    fsBackBtn.textContent = '← Retour';
+    fsBackBtn.onclick = (e) => { e.stopPropagation(); exitPlayerFullscreen().catch(() => {}); };
+    document.body.appendChild(fsBackBtn);
+  }
+
   document.addEventListener('fullscreenchange', () => {
-    if (document.fullscreenElement) document.body.classList.add('is-fullscreen');
-    else { document.body.classList.remove('is-fullscreen'); if (channelListEl) channelListEl.classList.remove('open'); }
+    const active = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    if (active) document.body.classList.add('is-fullscreen');
+    else {
+      document.body.classList.remove('is-fullscreen');
+      if (channelListEl) channelListEl.classList.remove('open');
+      try {
+        if (screen.orientation && typeof screen.orientation.unlock === 'function') screen.orientation.unlock();
+      } catch (_) {}
+    }
   });
 
   const fabBtn = document.getElementById('toggle-channels-btn');
