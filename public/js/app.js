@@ -1,4 +1,10 @@
 
+function escapeHTML(str) {
+  return String(str).replace(/[&<>'"]/g, 
+    tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
+  );
+}
+
     const video = document.getElementById('video');
     const playerZone = document.getElementById('player-zone');
     const channelListEl = document.getElementById('channel-list');
@@ -391,7 +397,7 @@ function renderHomeView() {
 
   let html = '<div class="home-content"><h3 class="section-title">Reprendre la lecture</h3><div class="history-grid">';
   history.forEach(ch => {
-    html += '<div class="history-card" data-url="' + ch.url + '"><div class="history-icon">📺</div><div class="history-name">' + ch.name + '</div></div>';
+    html += '<div class="history-card" data-url="' + escapeHTML(ch.url) + '"><div class="history-icon">📺</div><div class="history-name">' + escapeHTML(ch.name) + '</div></div>';
   });
   html += '</div></div>';
   container.innerHTML = html;
