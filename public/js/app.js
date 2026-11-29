@@ -92,8 +92,9 @@ function playChannel(index) {
     video.src = ch.url;
     video.play().catch(e => setStatus(`Erreur lecture : ${e.message}`));
   } else if (Hls.isSupported()) {
+    const streamUrl = `/proxy?url=${encodeURIComponent(ch.url)}`;
     hls = new Hls({ maxBufferLength: bufferVal });
-    hls.loadSource(ch.url); hls.attachMedia(video);
+    hls.loadSource(streamUrl); hls.attachMedia(video);
     hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(e => setStatus(`Erreur lecture : ${e.message}`)));
     hls.on(Hls.Events.ERROR, (event, data) => {
       if (data.fatal) {
