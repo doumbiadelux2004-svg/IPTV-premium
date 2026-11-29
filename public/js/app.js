@@ -447,3 +447,35 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 });
+
+
+// --- GESTION DU PLEIN ÉCRAN ET DU BOUTON FLOTTANT ---
+document.addEventListener('DOMContentLoaded', () => {
+  const fabBtn = document.getElementById('toggle-channels-btn');
+  const channelList = document.getElementById('channel-list');
+
+  // Détecter quand on entre/sort du plein écran
+  document.addEventListener('fullscreenchange', () => {
+    if (document.fullscreenElement) {
+      document.body.classList.add('is-fullscreen');
+    } else {
+      document.body.classList.remove('is-fullscreen');
+      if (channelList) channelList.classList.remove('open'); // Refermer la liste
+    }
+  });
+
+  // Ouvrir / Fermer la liste au clic sur le bouton
+  if (fabBtn && channelList) {
+    fabBtn.onclick = (e) => {
+      e.stopPropagation();
+      channelList.classList.toggle('open');
+    };
+
+    // Fermer la liste quand on choisit une chaîne
+    channelList.addEventListener('click', (e) => {
+      if (e.target.closest('.channel')) {
+        channelList.classList.remove('open');
+      }
+    });
+  }
+});
