@@ -385,6 +385,59 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }, 3500);
   }
+  const prevBtn = document.getElementById('prev-channel-btn');
+  const nextBtn = document.getElementById('next-channel-btn');
+  let zapHideTimer = null;
+
+  function showZapControls() {
+    if (!playerZone) return;
+    playerZone.classList.add('zap-visible');
+    clearTimeout(zapHideTimer);
+    zapHideTimer = setTimeout(() => {
+      if (
+        playerZone &&
+        document.activeElement !== prevBtn &&
+        document.activeElement !== nextBtn
+      ) {
+        playerZone.classList.remove('zap-visible');
+      }
+    }, 4000);
+  }
+
+  function stepChannel(delta) {
+    if (!Array.isArray(channels) || channels.length === 0) {
+      setStatus('Aucune chaîne chargée.');
+      return;
+    }
+    const base = currentIndex >= 0 ? currentIndex : 0;
+    const nextIdx = (base + delta + channels.length) % channels.length;
+    playChannel(nextIdx);
+    showZapControls();
+  }
+
+  if (prevBtn) prevBtn.onclick = (e) => { e.stopPropagation(); stepChannel(-1); };
+  if (nextBtn) nextBtn.onclick = (e) => { e.stopPropagation(); stepChannel(1); };
+
+  if (playerZone) {
+    ['pointermove', 'mousemove', 'pointerdown', 'touchstart', 'focusin'].forEach(ev => {
+      playerZone.addEventListener(ev, showZapControls, { passive: true });
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if (e.key === 'ChannelUp' || e.key === 'MediaTrackNext') {
+      e.preventDefault();
+      stepChannel(1);
+    } else if (e.key === 'ChannelDown' || e.key === 'MediaTrackPrevious') {
+      e.preventDefault();
+      stepChannel(-1);
+    } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      showZapControls();
+    }
+  });
+
   if (playerZone && fabBtn) {
     ['pointerdown', 'pointermove', 'touchstart'].forEach(ev => {
       playerZone.addEventListener(ev, revealFabBtn, { passive: true });

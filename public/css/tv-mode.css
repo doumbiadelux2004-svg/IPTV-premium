@@ -45,3 +45,9 @@ body.tv-mode #status {
     width: 100% !important;
   }
 }
+
+body.tv-mode .zap-btn {
+  width: 64px;
+  height: 64px;
+  font-size: 26px;
+}
