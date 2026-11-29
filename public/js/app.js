@@ -26,7 +26,7 @@ function setStatus(msg, autoHideMs = 3000) {
   }
 }
 if (video) {
-  video.addEventListener('playing', () => { if (statusEl) statusEl.style.opacity = '0'; });
+  video.addEventListener('playing', () => { scheduleFullscreenAfterPlay(); if (statusEl) statusEl.style.opacity = '0'; });
   video.addEventListener('error', () => {
     const err = video.error;
     console.error('Video element error:', err);
@@ -58,6 +58,19 @@ setTimeout(() => {
 }, 300);
 if (tvModeBtn) tvModeBtn.onclick = () => setTvMode(!document.body.classList.contains('tv-mode'));
 
+
+
+let fullscreenAfterPlayTimer = null;
+
+function scheduleFullscreenAfterPlay() {
+  if (fullscreenAfterPlayTimer) clearTimeout(fullscreenAfterPlayTimer);
+  fullscreenAfterPlayTimer = setTimeout(() => {
+    fullscreenAfterPlayTimer = null;
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+      enterPlayerFullscreen().catch(() => {});
+    }
+  }, 5000);
+}
 
 async function enterPlayerFullscreen() {
   if (!playerZone) return;
@@ -157,6 +170,7 @@ function scheduleAutoPlayFirstAfterLoad() {
 function playChannel(index) {
   if (!channels[index]) return;
   manualChannelSelected = true;
+  scheduleFullscreenAfterPlay();
   if (postLoadPlayTimer) { clearTimeout(postLoadPlayTimer); postLoadPlayTimer = null; }
   currentIndex = index;
   const ch = channels[index];
