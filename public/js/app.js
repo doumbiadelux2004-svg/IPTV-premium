@@ -532,6 +532,8 @@ document.addEventListener('DOMContentLoaded', () => {
         e.preventDefault();
         if (!document.fullscreenElement && !document.webkitFullscreenElement) {
           enterPlayerFullscreen().catch(() => {});
+        } else if (typeof exitPlayerFullscreen === 'function') {
+          exitPlayerFullscreen().catch(() => {});
         }
       }
     }
