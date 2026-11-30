@@ -328,6 +328,83 @@ function renderFavoritesView() {
 
 
 // ==========================================
+// --- IMPORT PLAYLIST (URL + fichier local) ---
+// ==========================================
+const loadUrlBtn = document.getElementById('load-url-btn');
+const m3uUrlInput = document.getElementById('m3u-url');
+const m3uFileInput = document.getElementById('m3u-file');
+const playlistFeedbackEl = document.getElementById('playlist-feedback');
+
+function setPlaylistFeedback(msg, isError) {
+  if (!playlistFeedbackEl) return;
+  playlistFeedbackEl.textContent = msg;
+  playlistFeedbackEl.style.color = isError ? '#f87171' : '#4ade80';
+}
+
+async function handleLoadUrlClick() {
+  const url = (m3uUrlInput && m3uUrlInput.value || '').trim();
+  if (!url) { setPlaylistFeedback('Colle d abord une URL .m3u ou .m3u8.', true); return; }
+  setPlaylistFeedback('Telechargement en cours...', false);
+  setStatus('Telechargement de la playlist...');
+  try {
+    const res = await fetch('/proxy?url=' + encodeURIComponent(url));
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const text = await res.text();
+    const parsed = parseM3U(text);
+    if (!parsed.length) throw new Error('Aucune chaine trouvee dans le fichier');
+    channels = parsed;
+    renderChannels();
+    setStatus(parsed.length + ' chaine(s) chargee(s).');
+    setPlaylistFeedback('OK ' + parsed.length + ' chaine(s) chargee(s).', false);
+    try { IPTVStorage.setPlaylistUrl(url); } catch(e) {}
+  } catch (err) {
+    const msg = 'Echec : ' + err.message;
+    setStatus(msg);
+    setPlaylistFeedback(msg, true);
+  }
+}
+
+function handleFileImport(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  setPlaylistFeedback('Lecture du fichier...', false);
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const parsed = parseM3U(e.target.result);
+      if (!parsed.length) throw new Error('Aucune chaine trouvee');
+      channels = parsed;
+      renderChannels();
+      setStatus(parsed.length + ' chaine(s) chargee(s).');
+      setPlaylistFeedback('OK ' + parsed.length + ' chaine(s) chargee(s).', false);
+    } catch (err) {
+      setPlaylistFeedback('Fichier invalide : ' + err.message, true);
+    }
+  };
+  reader.onerror = () => setPlaylistFeedback('Erreur lecture fichier', true);
+  reader.readAsText(file);
+}
+
+if (loadUrlBtn) loadUrlBtn.onclick = handleLoadUrlClick;
+if (m3uUrlInput) {
+  m3uUrlInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); handleLoadUrlClick(); }
+  });
+}
+if (m3uFileInput) m3uFileInput.onchange = handleFileImport;
+
+// Reprise automatique de la playlist sauvegardee au demarrage
+document.addEventListener('DOMContentLoaded', () => {
+  try {
+    const saved = IPTVStorage.getPlaylistUrl && IPTVStorage.getPlaylistUrl();
+    if (saved) {
+      if (m3uUrlInput) m3uUrlInput.value = saved;
+      loadPlaylistFromUrl(saved);
+    }
+  } catch(e) {}
+});
+
+// ==========================================
 // --- OUVERTURE / FERMETURE MODALE PARAMETRES ---
 // ==========================================
 const settingsModal = document.getElementById('settings-modal');
