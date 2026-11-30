@@ -360,13 +360,17 @@ function playChannel(index) {
     hlsRetryCount = 0;
     hls = new Hls({ 
       maxBufferLength: bufferVal,
-      maxMaxBufferLength: bufferVal * 2,
-      maxBufferSize: 60 * 1000 * 1000,
-      liveSyncDurationCount: 3,
-      liveMaxLatencyDurationCount: 6,
-      manifestLoadingMaxRetry: 5,
-      levelLoadingMaxRetry: 5,
-      fragLoadingMaxRetry: 6
+      maxMaxBufferLength: bufferVal * 1.5,
+      capLevelToPlayerSize: true, // Ne télécharge pas de la 4K sur un écran de téléphone
+      liveSyncDurationCount: 5, // Reste un peu plus en arrière pour absorber les coupures
+      liveMaxLatencyDurationCount: 15,
+      manifestLoadingMaxRetry: 10,
+      levelLoadingMaxRetry: 10,
+      fragLoadingMaxRetry: 10,
+      fragLoadingRetryDelay: 1000,
+      manifestLoadingTimeOut: 20000,
+      levelLoadingTimeOut: 20000,
+      fragLoadingTimeOut: 20000
     });
     hls.loadSource(proxiedUrl); hls.attachMedia(video);
     

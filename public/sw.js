@@ -1,4 +1,4 @@
-const CACHE_NAME = 'iptv-pwa-v56';
+const CACHE_NAME = 'iptv-pwa-v57';
 const STATIC_ASSETS = ['/', '/index.html', '/manifest.json', '/icon.svg', '/icon-192.png?v=3', '/icon-512.png?v=3'];
 
 self.addEventListener('install', (event) => {
