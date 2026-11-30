@@ -328,6 +328,31 @@ function renderFavoritesView() {
 
 
 // ==========================================
+// --- OUVERTURE / FERMETURE MODALE PARAMETRES ---
+// ==========================================
+const settingsModal = document.getElementById('settings-modal');
+const openSettingsBtn = document.getElementById('open-settings-btn');
+const navSettingsBtn = document.getElementById('nav-settings-btn');
+const closeSettingsBtn = document.getElementById('close-settings-btn');
+
+function openSettings() {
+  if (settingsModal) settingsModal.classList.remove('hidden');
+}
+function closeSettings() {
+  if (settingsModal) settingsModal.classList.add('hidden');
+}
+
+if (openSettingsBtn) openSettingsBtn.onclick = openSettings;
+if (navSettingsBtn) navSettingsBtn.onclick = openSettings;
+if (closeSettingsBtn) closeSettingsBtn.onclick = closeSettings;
+
+if (settingsModal) {
+  settingsModal.addEventListener('click', (e) => {
+    if (e.target === settingsModal) closeSettings();
+  });
+}
+
+// ==========================================
 // --- LOGIQUE TÉLÉCOMMANDE DÉCODEUR TV ---
 // ==========================================
 
