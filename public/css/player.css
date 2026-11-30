@@ -389,3 +389,41 @@ body.is-fullscreen #channel-list.open {
 #search-input::placeholder {
   color: var(--muted);
 }
+
+/* --- MODULE_ZAP_OVERLAY : BANDEAU D'INFORMATION --- */
+#zapping-overlay {
+  position: fixed;
+  bottom: 60px;
+  left: 40px;
+  background: rgba(15, 23, 42, 0.92);
+  backdrop-filter: blur(10px);
+  color: white;
+  padding: 16px 32px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  z-index: 10000; /* Au-dessus de tout */
+  border-left: 6px solid #3b82f6;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: none; /* Ne bloque pas les clics */
+}
+#zapping-overlay.hidden {
+  opacity: 0;
+  transform: translateY(20px);
+}
+#zapping-number {
+  font-size: 36px;
+  font-weight: 900;
+  color: #60a5fa;
+  text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+  min-width: 50px;
+}
+#zapping-name {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}

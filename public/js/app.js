@@ -297,10 +297,32 @@ function renderChannels() {
   });
 }
 
+// --- MODULE_ZAP_OVERLAY : Gestion du bandeau ---
+let zappingOverlayTimer = null;
+
+function showZappingOverlay(name, number) {
+  const overlay = document.getElementById('zapping-overlay');
+  const numEl = document.getElementById('zapping-number');
+  const nameEl = document.getElementById('zapping-name');
+  
+  if (!overlay || !numEl || !nameEl) return;
+  
+  numEl.textContent = number;
+  nameEl.textContent = name;
+  
+  overlay.classList.remove('hidden');
+  
+  if (zappingOverlayTimer) clearTimeout(zappingOverlayTimer);
+  zappingOverlayTimer = setTimeout(() => {
+    overlay.classList.add('hidden');
+  }, 3000); // Disparait apres 3 secondes
+}
+
 function playChannel(index) {
   if (!channels[index]) return;
   currentIndex = index;
   const ch = channels[index];
+  showZappingOverlay(ch.name, index + 1); // Affichage du bandeau
   IPTVStorage.addHistory(ch);
   setStatus(`Chargement de : ${ch.name}...`);
   renderChannels();
