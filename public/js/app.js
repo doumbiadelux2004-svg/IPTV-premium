@@ -358,7 +358,16 @@ function playChannel(index) {
     });
   } else if (Hls.isSupported()) {
     hlsRetryCount = 0;
-    hls = new Hls({ maxBufferLength: bufferVal });
+    hls = new Hls({ 
+      maxBufferLength: bufferVal,
+      maxMaxBufferLength: bufferVal * 2,
+      maxBufferSize: 60 * 1000 * 1000,
+      liveSyncDurationCount: 3,
+      liveMaxLatencyDurationCount: 6,
+      manifestLoadingMaxRetry: 5,
+      levelLoadingMaxRetry: 5,
+      fragLoadingMaxRetry: 6
+    });
     hls.loadSource(proxiedUrl); hls.attachMedia(video);
     
     hls.on(Hls.Events.MANIFEST_PARSED, () => {
@@ -376,14 +385,15 @@ function playChannel(index) {
       if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
         if (hlsRetryCount < HLS_MAX_RETRY) {
           hlsRetryCount++;
+          const delay = hlsRetryCount * 2000; // 2s, 4s, 6s
           setStatus(`Reconnexion... (${hlsRetryCount}/${HLS_MAX_RETRY})`);
-          showOverlay(`Reconnexion dans 3s... (${hlsRetryCount}/${HLS_MAX_RETRY})`);
+          showOverlay(`Reconnexion dans ${delay/1000}s... (${hlsRetryCount}/${HLS_MAX_RETRY})`);
           setTimeout(() => { 
             if (hls) {
               showOverlay('Nouvelle tentative...');
               hls.startLoad(); 
             }
-          }, 3000);
+          }, delay);
         } else {
           setStatus('Flux indisponible. Changement de chaîne impossible.');
           showOverlay('Flux indisponible');
