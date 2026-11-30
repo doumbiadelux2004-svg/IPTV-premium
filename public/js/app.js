@@ -334,10 +334,13 @@ function playChannel(index) {
   renderChannels();
 
   if (fullscreenTimer) clearTimeout(fullscreenTimer);
-  fullscreenTimer = setTimeout(() => {
-    const isFullscreen = !!(document.fullscreenElement || document.webkitFullscreenElement || document.body.classList.contains('is-fullscreen'));
-    if (!isFullscreen) enterPlayerFullscreen().catch(() => {});
-  }, 7000);
+  // Plein écran automatique UNIQUEMENT si on est en mode TV (pas en mode Téléphone)
+  if (document.body.classList.contains('tv-mode')) {
+    fullscreenTimer = setTimeout(() => {
+      const isFullscreen = !!(document.fullscreenElement || document.webkitFullscreenElement || document.body.classList.contains('is-fullscreen'));
+      if (!isFullscreen) enterPlayerFullscreen().catch(() => {});
+    }, 7000);
+  }
 
   // MODULE_2_PLAYER_ROBUST
   showOverlay('Connexion au flux...');
