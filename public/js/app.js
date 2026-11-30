@@ -429,6 +429,128 @@ if (settingsModal) {
   });
 }
 
+
+// ==========================================
+// --- MODULE_1_TV_NAV : MOTEUR DE NAVIGATION ---
+// ==========================================
+let currentFocusedElement = null;
+
+function getFocusableElements() {
+  const selectors = 'button, .channel, .history-card, .nav-item, input, .favorite-btn';
+  return Array.from(document.querySelectorAll(selectors)).filter(el => {
+    return el.offsetWidth > 0 && el.offsetHeight > 0 && !el.disabled && !el.closest('.hidden');
+  });
+}
+
+function setFocus(el) {
+  if (!el) return;
+  if (currentFocusedElement) currentFocusedElement.classList.remove('tv-focus');
+  currentFocusedElement = el;
+  currentFocusedElement.classList.add('tv-focus');
+  currentFocusedElement.focus();
+  currentFocusedElement.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
+function moveFocus(direction) {
+  const elements = getFocusableElements();
+  if (elements.length === 0) return;
+  
+  if (!currentFocusedElement) {
+    setFocus(elements[0]);
+    return;
+  }
+
+  const currentRect = currentFocusedElement.getBoundingClientRect();
+  let bestMatch = null;
+  let maxScore = -Infinity;
+
+  elements.forEach(el => {
+    if (el === currentFocusedElement) return;
+    const rect = el.getBoundingClientRect();
+    const dx = (rect.left + rect.width / 2) - (currentRect.left + currentRect.width / 2);
+    const dy = (rect.top + rect.height / 2) - (currentRect.top + currentRect.height / 2);
+    
+    let isInDirection = false;
+    let primaryDist = 0;
+    let secondaryDist = 0;
+
+    if (direction === 'ArrowRight') {
+      isInDirection = dx > 5;
+      primaryDist = dx;
+      secondaryDist = Math.abs(dy);
+    } else if (direction === 'ArrowLeft') {
+      isInDirection = dx < -5;
+      primaryDist = Math.abs(dx);
+      secondaryDist = Math.abs(dy);
+    } else if (direction === 'ArrowDown') {
+      isInDirection = dy > 5;
+      primaryDist = dy;
+      secondaryDist = Math.abs(dx);
+    } else if (direction === 'ArrowUp') {
+      isInDirection = dy < -5;
+      primaryDist = Math.abs(dy);
+      secondaryDist = Math.abs(dx);
+    }
+
+    if (isInDirection) {
+      // Score : on privilégie la direction principale, puis on pénalise l'écart perpendiculaire
+      let score = primaryDist + (secondaryDist * 2);
+      if (score < maxScore || maxScore === -Infinity) {
+        maxScore = score;
+        bestMatch = el;
+      }
+    }
+  });
+
+  if (bestMatch) setFocus(bestMatch);
+}
+
+// Écouteur de touche dédié à la navigation (priorité haute)
+document.addEventListener('keydown', (e) => {
+  const tag = (e.target && e.target.tagName || '').toLowerCase();
+  if (tag === 'input' && e.key !== 'Enter') return; // Laisse le clavier virtuel gérer
+  
+  const list = document.getElementById('channel-list');
+  const listIsOpen = list && list.classList.contains('open');
+  const isFullscreen = !!(document.fullscreenElement || document.webkitFullscreenElement || document.body.classList.contains('is-fullscreen'));
+  const modal = document.getElementById('settings-modal');
+  const modalIsOpen = modal && !modal.classList.contains('hidden');
+  const nav = document.getElementById('bottom-nav');
+
+  // On active le focus si on est dans un menu ou si aucune vidéo ne joue
+  const isPlaying = video.src && !video.paused;
+  const shouldNavigate = listIsOpen || modalIsOpen || !isPlaying || document.activeElement !== document.body;
+
+  if (shouldNavigate && ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
+    // Si on est en plein écran, on ne navigue pas (on laisse le zapping/volume)
+    if (isFullscreen && !listIsOpen && !modalIsOpen) return;
+    
+    e.preventDefault();
+    e.stopPropagation();
+    moveFocus(e.key);
+    return;
+  }
+
+  // Touche OK / Enter pour valider
+  if (shouldNavigate && (e.key === 'Enter' || e.key === 'OK')) {
+    if (document.activeElement && document.activeElement.classList.contains('tv-focus')) {
+      e.preventDefault();
+      e.stopPropagation();
+      document.activeElement.click();
+      return;
+    }
+  }
+}, true); // true = capture phase (intercepte avant les autres)
+
+// Initialiser le focus sur le premier élément au chargement
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    const els = getFocusableElements();
+    if (els.length > 0) setFocus(els[0]);
+  }, 500);
+});
+
+// ==========================================
 // ==========================================
 // --- LOGIQUE TÉLÉCOMMANDE DÉCODEUR TV ---
 // ==========================================

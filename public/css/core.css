@@ -257,3 +257,14 @@ body.tv-mode #bottom-nav {
   flex: 1 !important;
   overflow: hidden !important;
 }
+
+/* --- MODULE 1 : NAVIGATION TV (FOCUS) --- */
+.tv-focus {
+  outline: 4px solid #3b82f6 !important;
+  outline-offset: 2px !important;
+  transform: scale(1.05) !important;
+  z-index: 50 !important;
+  box-shadow: 0 0 20px rgba(59, 130, 246, 0.8) !important;
+  transition: all 0.15s ease-out !important;
+  background-color: rgba(59, 130, 246, 0.1) !important;
+}
