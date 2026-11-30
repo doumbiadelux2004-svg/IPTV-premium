@@ -12,6 +12,8 @@ let currentIndex = -1;
 let fullscreenTimer = null;
 let zappingBuffer = '';
 let zappingTimer = null;
+let hlsRetryCount = 0;
+const HLS_MAX_RETRY = 3;
 
 function escapeHTML(str) {
   return String(str).replace(/[&<>'"]/g, tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag));
@@ -68,6 +70,97 @@ if (fullscreenBtn) {
       else await exitPlayerFullscreen();
     } catch (err) { setStatus(`Plein écran indisponible : ${err.message}`); }
   };
+}
+
+// ==========================================
+// --- CONTRÔLES VIDÉO PERSONNALISÉS ---
+// ==========================================
+const customControls = document.getElementById('custom-video-controls');
+const playPauseBtn = document.getElementById('play-pause-btn');
+const muteBtn = document.getElementById('mute-btn');
+const pipBtn = document.getElementById('pip-btn');
+const ctrlFullscreenBtn = document.getElementById('ctrl-fullscreen-btn');
+const prevChannelBtn = document.getElementById('prev-channel-btn');
+const nextChannelBtn = document.getElementById('next-channel-btn');
+let controlsHideTimer = null;
+
+function showControls() {
+  if (!customControls) return;
+  customControls.classList.remove('hidden-controls');
+  customControls.classList.add('show-controls');
+  if (playerZone) {
+    playerZone.classList.remove('zap-hidden');
+    playerZone.classList.add('zap-visible');
+  }
+  if (controlsHideTimer) clearTimeout(controlsHideTimer);
+  controlsHideTimer = setTimeout(hideControls, 3500);
+}
+function hideControls() {
+  if (!customControls) return;
+  customControls.classList.remove('show-controls');
+  customControls.classList.add('hidden-controls');
+  if (playerZone) {
+    playerZone.classList.remove('zap-visible');
+    playerZone.classList.add('zap-hidden');
+  }
+}
+function toggleControls() {
+  if (!customControls) return;
+  if (customControls.classList.contains('show-controls')) hideControls();
+  else showControls();
+}
+function updatePlayPauseIcon() { if (playPauseBtn) playPauseBtn.textContent = video.paused ? '\u25B6' : '\u23F8'; }
+function updateMuteIcon() { if (muteBtn) muteBtn.textContent = video.muted ? '\uD83D\uDD07' : '\uD83D\uDD0A'; }
+
+if (playPauseBtn) playPauseBtn.onclick = (e) => {
+  e.stopPropagation();
+  if (video.paused) video.play().catch(()=>{}); else video.pause();
+  showControls();
+};
+if (muteBtn) muteBtn.onclick = (e) => {
+  e.stopPropagation();
+  video.muted = !video.muted;
+  updateMuteIcon();
+  showControls();
+};
+if (pipBtn) pipBtn.onclick = async (e) => {
+  e.stopPropagation();
+  try {
+    if (document.pictureInPictureElement) await document.exitPictureInPicture();
+    else if (document.pictureInPictureEnabled) await video.requestPictureInPicture();
+    else setStatus('PiP non support\u00E9');
+  } catch (err) { setStatus('PiP : ' + err.message); }
+  showControls();
+};
+if (ctrlFullscreenBtn) ctrlFullscreenBtn.onclick = async (e) => {
+  e.stopPropagation();
+  try {
+    if (!document.fullscreenElement && !document.webkitFullscreenElement && !document.body.classList.contains('is-fullscreen')) await enterPlayerFullscreen();
+    else await exitPlayerFullscreen();
+  } catch (err) { setStatus('Plein \u00E9cran : ' + err.message); }
+  showControls();
+};
+if (prevChannelBtn) prevChannelBtn.onclick = (e) => {
+  e.stopPropagation();
+  if (channels.length) playChannel((currentIndex - 1 + channels.length) % channels.length);
+};
+if (nextChannelBtn) nextChannelBtn.onclick = (e) => {
+  e.stopPropagation();
+  if (channels.length) playChannel((currentIndex + 1) % channels.length);
+};
+
+video.addEventListener('play', () => { updatePlayPauseIcon(); showControls(); });
+video.addEventListener('pause', () => { updatePlayPauseIcon(); showControls(); });
+video.addEventListener('volumechange', updateMuteIcon);
+video.addEventListener('loadeddata', updatePlayPauseIcon);
+
+if (playerZone) {
+  playerZone.addEventListener('click', (e) => {
+    if (e.target.closest('button')) return;
+    toggleControls();
+  });
+  playerZone.addEventListener('mousemove', showControls);
+  playerZone.addEventListener('touchstart', showControls, { passive: true });
 }
 
 function parseM3U(content) {
@@ -136,13 +229,34 @@ function playChannel(index) {
     video.src = proxiedUrl;
     video.play().catch(e => setStatus(`Erreur lecture : ${e.message}`));
   } else if (Hls.isSupported()) {
+    hlsRetryCount = 0;
     hls = new Hls({ maxBufferLength: bufferVal });
     hls.loadSource(proxiedUrl); hls.attachMedia(video);
-    hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(e => setStatus(`Erreur lecture : ${e.message}`)));
+    hls.on(Hls.Events.MANIFEST_PARSED, () => {
+      hlsRetryCount = 0;
+      video.play().catch(e => setStatus(`Erreur lecture : ${e.message}`));
+    });
     hls.on(Hls.Events.ERROR, (event, data) => {
-      if (data.fatal) {
-        setStatus(`Erreur flux (${data.type}) : ${data.details}`);
-        if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
+      if (!data.fatal) return;
+      console.warn('HLS fatal:', data.type, data.details);
+      if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+        if (hlsRetryCount < HLS_MAX_RETRY) {
+          hlsRetryCount++;
+          setStatus(`Reconnexion... (${hlsRetryCount}/${HLS_MAX_RETRY})`);
+          setTimeout(() => { if (hls) hls.startLoad(); }, 2000);
+        } else {
+          setStatus('Flux indisponible apr\u00E8s plusieurs tentatives.');
+        }
+      } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+        if (hlsRetryCount < HLS_MAX_RETRY) {
+          hlsRetryCount++;
+          setStatus(`R\u00E9cup\u00E9ration... (${hlsRetryCount}/${HLS_MAX_RETRY})`);
+          setTimeout(() => { if (hls) hls.recoverMediaError(); }, 1500);
+        } else {
+          setStatus('Flux corrompu apr\u00E8s plusieurs tentatives.');
+        }
+      } else {
+        setStatus(`Erreur fatale : ${data.details}`);
       }
     });
   } else { setStatus("HLS non supporté."); }
@@ -216,8 +330,6 @@ function renderFavoritesView() {
 // ==========================================
 // --- LOGIQUE TÉLÉCOMMANDE DÉCODEUR TV ---
 // ==========================================
-let zappingBuffer = '';
-let zappingTimer = null;
 
 document.addEventListener('keydown', (e) => {
   // Si l'app n'est pas active, on laisse la TV gérer

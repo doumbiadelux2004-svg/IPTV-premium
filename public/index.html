@@ -182,7 +182,17 @@
 
   <div id="view-live" class="view active">
     <div id="player-zone">
-      <video id="video" controls autoplay playsinline></video>
+      <video id="video" autoplay playsinline></video>
+      <div id="custom-video-controls" class="hidden-controls">
+        <div class="live-badge">● EN DIRECT</div>
+        <div class="bottom-controls">
+          <button id="play-pause-btn" type="button" class="ctrl-btn" aria-label="Lecture/Pause">⏸</button>
+          <button id="mute-btn" type="button" class="ctrl-btn" aria-label="Muet">🔊</button>
+          <div class="spacer"></div>
+          <button id="pip-btn" type="button" class="ctrl-btn" aria-label="Picture-in-Picture">📺</button>
+          <button id="ctrl-fullscreen-btn" type="button" class="ctrl-btn" aria-label="Plein écran">⛶</button>
+        </div>
+      </div>
       <button id="prev-channel-btn" type="button" class="zap-btn zap-prev" aria-label="Chaîne précédente">⏮</button>
       <button id="next-channel-btn" type="button" class="zap-btn zap-next" aria-label="Chaîne suivante">⏭</button>
             <div id="status">Prêt. Charge une playlist .m3u ou .m3u8.</div>
