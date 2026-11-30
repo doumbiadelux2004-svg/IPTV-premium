@@ -357,3 +357,35 @@ body.is-fullscreen #channel-list.open {
   margin-bottom: 15px;
 }
 @keyframes spin { 100% { transform: rotate(360deg); } }
+
+/* --- MODULE_TOOLBAR : RECHERCHE ET CATEGORIES --- */
+.channel-toolbar {
+  display: flex;
+  gap: 15px;
+  padding: 15px 20px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.channel-toolbar input, 
+.channel-toolbar select {
+  flex: 1;
+  min-width: 200px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-size: 16px;
+  font-family: inherit;
+}
+.channel-toolbar input:focus, 
+.channel-toolbar select:focus,
+.channel-toolbar input.tv-focus, 
+.channel-toolbar select.tv-focus {
+  outline: 3px solid #3b82f6 !important;
+  background: rgba(59, 130, 246, 0.1);
+}
+#search-input::placeholder {
+  color: var(--muted);
+}

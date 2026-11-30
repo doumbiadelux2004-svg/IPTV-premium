@@ -7,7 +7,11 @@ const voiceBtn = document.getElementById('voice-btn');
 const tvModeBtn = document.getElementById('tv-mode-btn');
 const fullscreenBtn = document.getElementById('fullscreen-btn');
 let hls = null;
-let channels = [];
+// MODULE_SEARCH_CAT
+let allChannels = []; // La liste complete non filtree
+let channels = [];    // La liste affichee (filtree)
+let currentCategory = 'all';
+let searchQuery = '';
 let currentIndex = -1;
 let fullscreenTimer = null;
 let zappingBuffer = '';
@@ -90,6 +94,32 @@ if (fullscreenBtn) {
 // ==========================================
 // --- CONTRÔLES VIDÉO PERSONNALISÉS ---
 // ==========================================
+// Branchement Recherche & Catégories
+const searchInput = document.getElementById('search-input');
+const categorySelect = document.getElementById('category-select');
+let searchDebounceTimer;
+
+if (searchInput) {
+  searchInput.addEventListener('input', (e) => {
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(() => {
+      searchQuery = e.target.value.trim();
+      applyFilters();
+    }, 300); // Debounce de 300ms
+  });
+  // Empêcher la barre espace de faire play/pause pendant la saisie
+  searchInput.addEventListener('keydown', (e) => {
+    if (e.key === ' ') e.stopPropagation();
+  });
+}
+
+if (categorySelect) {
+  categorySelect.addEventListener('change', (e) => {
+    currentCategory = e.target.value;
+    applyFilters();
+  });
+}
+
 const customControls = document.getElementById('custom-video-controls');
 const playPauseBtn = document.getElementById('play-pause-btn');
 const muteBtn = document.getElementById('mute-btn');
@@ -189,18 +219,58 @@ function parseM3U(content) {
   const lines = content.split(/\r?\n/);
   const parsed = [];
   let currentName = '';
+  let currentGroup = 'Général';
+
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line) continue;
+    
     if (line.startsWith('#EXTINF:')) {
       const commaIdx = line.lastIndexOf(',');
       currentName = commaIdx !== -1 ? line.slice(commaIdx + 1).trim() : 'Chaîne';
+      
+      // Extraction de la categorie (group-title)
+      const groupMatch = line.match(/group-title="([^"]+)"/i);
+      if (groupMatch && groupMatch[1]) {
+        currentGroup = groupMatch[1].trim();
+      } else {
+        currentGroup = 'Général';
+      }
     } else if (!line.startsWith('#')) {
-      parsed.push({ name: currentName || `Chaîne ${parsed.length + 1}`, url: line });
+      parsed.push({ 
+        name: currentName || `Chaîne ${parsed.length + 1}`, 
+        url: line,
+        group: currentGroup
+      });
       currentName = '';
+      currentGroup = 'Général';
     }
   }
   return parsed;
+}
+
+function applyFilters() {
+  channels = allChannels.filter(ch => {
+    const matchCategory = currentCategory === 'all' || ch.group === currentCategory;
+    const matchSearch = ch.name.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchCategory && matchSearch;
+  });
+  renderChannels();
+}
+
+function updateCategories() {
+  const select = document.getElementById('category-select');
+  if (!select) return;
+  
+  const groups = [...new Set(allChannels.map(ch => ch.group))].filter(Boolean).sort();
+  select.innerHTML = '<option value="all">Toutes les catégories</option>';
+  
+  groups.forEach(g => {
+    const opt = document.createElement('option');
+    opt.value = g;
+    opt.textContent = g;
+    select.appendChild(opt);
+  });
 }
 
 function renderChannels() {
@@ -317,8 +387,9 @@ async function loadPlaylistFromUrl(url) {
     const res = await fetch(`/proxy?url=${encodeURIComponent(url)}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const text = await res.text();
-    channels = parseM3U(text);
-    renderChannels();
+    allChannels = parseM3U(text);
+    updateCategories();
+    applyFilters();
     setStatus(`${channels.length} chaîne(s) chargée(s).`);
     IPTVStorage.setPlaylistUrl(url);
   } catch (err) { setStatus(`Échec chargement playlist : ${err.message}`); }
@@ -400,8 +471,9 @@ async function handleLoadUrlClick() {
     const text = await res.text();
     const parsed = parseM3U(text);
     if (!parsed.length) throw new Error('Aucune chaine trouvee dans le fichier');
-    channels = parsed;
-    renderChannels();
+    allChannels = parsed;
+    updateCategories();
+    applyFilters();
     setStatus(parsed.length + ' chaine(s) chargee(s).');
     setPlaylistFeedback('OK ' + parsed.length + ' chaine(s) chargee(s).', false);
     try { IPTVStorage.setPlaylistUrl(url); } catch(e) {}
@@ -421,8 +493,9 @@ function handleFileImport(ev) {
     try {
       const parsed = parseM3U(e.target.result);
       if (!parsed.length) throw new Error('Aucune chaine trouvee');
-      channels = parsed;
-      renderChannels();
+      allChannels = parsed;
+      updateCategories();
+      applyFilters();
       setStatus(parsed.length + ' chaine(s) chargee(s).');
       setPlaylistFeedback('OK ' + parsed.length + ' chaine(s) chargee(s).', false);
     } catch (err) {
