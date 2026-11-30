@@ -433,6 +433,28 @@ if (settingsModal) {
 // --- LOGIQUE TÉLÉCOMMANDE DÉCODEUR TV ---
 // ==========================================
 
+// === DEBUG TELECOMMANDE (affiche la touche en haut a droite, temporaire) ===
+if (!document.getElementById('debug-key-overlay')) {
+  const dbg = document.createElement('div');
+  dbg.id = 'debug-key-overlay';
+  dbg.style.cssText = 'position:fixed;top:8px;right:8px;background:rgba(0,0,0,0.88);color:#4ade80;font-size:15px;font-weight:bold;padding:8px 14px;border-radius:8px;z-index:99999;font-family:monospace;pointer-events:none;display:none;';
+  dbg.textContent = '';
+  document.body.appendChild(dbg);
+}
+
+document.addEventListener('keydown', (e) => {
+  const dbg = document.getElementById('debug-key-overlay');
+  if (!dbg) return;
+  const tag = (e.target && e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+  dbg.textContent = 'KEY: "' + e.key + '" | code=' + e.keyCode;
+  dbg.style.display = 'block';
+  console.log('[DEBUG KEY] key=' + e.key + ' keyCode=' + e.keyCode + ' code=' + e.code);
+  if (window.__debugKeyTimer) clearTimeout(window.__debugKeyTimer);
+  window.__debugKeyTimer = setTimeout(() => { dbg.style.display = 'none'; }, 6000);
+}, true);
+
+
 document.addEventListener('keydown', (e) => {
   // Si l'app n'est pas active, on laisse la TV gérer
   if (!document.hasFocus()) return;
@@ -480,8 +502,11 @@ document.addEventListener('keydown', (e) => {
     return;
   }
 
-  // --- 4. BOUTON CH.LIST ---
-  if (e.key === 'ChannelList' || e.key === 'List' || e.key.toLowerCase() === 'l' || e.key.toLowerCase() === 'c' || e.keyCode === 76 || e.keyCode === 67 || e.keyCode === 1019) {
+  // --- 4. BOUTON CH.LIST / LISTE (elargi) ---
+  const listKeys = ['ChannelList', 'List', 'Guide', 'Menu', 'Info', 'TV', 'l', 'c', 'g', 'i', 'm', 't'];
+  const listCodes = [76, 67, 71, 73, 77, 82, 84, 403, 427, 447, 448, 457, 461, 1019];
+  const pressedKey = (e.key || '').toLowerCase();
+  if (listKeys.includes(e.key) || listKeys.includes(pressedKey) || listCodes.includes(e.keyCode)) {
     e.preventDefault();
     if (list) {
       list.classList.toggle('open');
