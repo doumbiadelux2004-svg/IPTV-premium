@@ -20,6 +20,21 @@ function escapeHTML(str) {
 }
 function setStatus(msg) { if (statusEl) statusEl.textContent = msg; }
 
+// --- MODULE_2_PLAYER_ROBUST : Gestion Overlay ---
+const playerOverlay = document.getElementById('player-overlay');
+const overlayText = document.getElementById('overlay-text');
+
+function showOverlay(text = 'Chargement...') {
+  if (playerOverlay) {
+    if (overlayText) overlayText.textContent = text;
+    playerOverlay.classList.remove('hidden');
+  }
+}
+function hideOverlay() {
+  if (playerOverlay) playerOverlay.classList.add('hidden');
+}
+
+
 
 function enterPlayerFullscreen() {
   // 1. On tente de verrouiller l'orientation en paysage (si supporté)
@@ -149,7 +164,14 @@ if (nextChannelBtn) nextChannelBtn.onclick = (e) => {
   if (channels.length) playChannel((currentIndex + 1) % channels.length);
 };
 
-video.addEventListener('play', () => { updatePlayPauseIcon(); showControls(); });
+video.addEventListener('play', () => { 
+  updatePlayPauseIcon(); 
+  showControls(); 
+  hideOverlay(); 
+});
+video.addEventListener('playing', hideOverlay);
+video.addEventListener('waiting', () => showOverlay('Mise en mémoire...'));
+
 video.addEventListener('pause', () => { updatePlayPauseIcon(); showControls(); });
 video.addEventListener('volumechange', updateMuteIcon);
 video.addEventListener('loadeddata', updatePlayPauseIcon);
@@ -219,6 +241,8 @@ function playChannel(index) {
     if (!isFullscreen) enterPlayerFullscreen().catch(() => {});
   }, 7000);
 
+  // MODULE_2_PLAYER_ROBUST
+  showOverlay('Connexion au flux...');
   if (hls) { hls.destroy(); hls = null; }
   video.pause(); video.removeAttribute('src'); video.load();
   const bufferVal = bufferInput ? parseInt(bufferInput.value, 10) : 45;
@@ -227,39 +251,63 @@ function playChannel(index) {
 
   if (video.canPlayType('application/vnd.apple.mpegurl')) {
     video.src = proxiedUrl;
-    video.play().catch(e => setStatus(`Erreur lecture : ${e.message}`));
+    video.play().catch(e => {
+      setStatus(`Erreur lecture : ${e.message}`);
+      showOverlay('Erreur de lecture');
+    });
   } else if (Hls.isSupported()) {
     hlsRetryCount = 0;
     hls = new Hls({ maxBufferLength: bufferVal });
     hls.loadSource(proxiedUrl); hls.attachMedia(video);
+    
     hls.on(Hls.Events.MANIFEST_PARSED, () => {
       hlsRetryCount = 0;
-      video.play().catch(e => setStatus(`Erreur lecture : ${e.message}`));
+      video.play().catch(e => {
+        setStatus(`Erreur lecture : ${e.message}`);
+        showOverlay('Erreur de lecture');
+      });
     });
+    
     hls.on(Hls.Events.ERROR, (event, data) => {
       if (!data.fatal) return;
       console.warn('HLS fatal:', data.type, data.details);
+      
       if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
         if (hlsRetryCount < HLS_MAX_RETRY) {
           hlsRetryCount++;
           setStatus(`Reconnexion... (${hlsRetryCount}/${HLS_MAX_RETRY})`);
-          setTimeout(() => { if (hls) hls.startLoad(); }, 2000);
+          showOverlay(`Reconnexion dans 3s... (${hlsRetryCount}/${HLS_MAX_RETRY})`);
+          setTimeout(() => { 
+            if (hls) {
+              showOverlay('Nouvelle tentative...');
+              hls.startLoad(); 
+            }
+          }, 3000);
         } else {
-          setStatus('Flux indisponible apr\u00E8s plusieurs tentatives.');
+          setStatus('Flux indisponible. Changement de chaîne impossible.');
+          showOverlay('Flux indisponible');
         }
       } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
         if (hlsRetryCount < HLS_MAX_RETRY) {
           hlsRetryCount++;
           setStatus(`R\u00E9cup\u00E9ration... (${hlsRetryCount}/${HLS_MAX_RETRY})`);
-          setTimeout(() => { if (hls) hls.recoverMediaError(); }, 1500);
+          showOverlay(`R\u00E9cup\u00E9ration du flux... (${hlsRetryCount}/${HLS_MAX_RETRY})`);
+          setTimeout(() => { 
+            if (hls) hls.recoverMediaError(); 
+          }, 1500);
         } else {
-          setStatus('Flux corrompu apr\u00E8s plusieurs tentatives.');
+          setStatus('Flux corrompu.');
+          showOverlay('Flux corrompu');
         }
       } else {
         setStatus(`Erreur fatale : ${data.details}`);
+        showOverlay('Erreur fatale');
       }
     });
-  } else { setStatus("HLS non supporté."); }
+  } else { 
+    setStatus("HLS non supporté."); 
+    showOverlay("Format non supporté");
+  }
 }
 
 async function loadPlaylistFromUrl(url) {
