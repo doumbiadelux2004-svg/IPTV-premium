@@ -211,12 +211,28 @@ function renderFavoritesView() {
   });
 }
 
-// --- LOGIQUE TÉLÉCOMMANDE ---
+
+
+// ==========================================
+// --- LOGIQUE TÉLÉCOMMANDE DÉCODEUR TV ---
+// ==========================================
+let zappingBuffer = '';
+let zappingTimer = null;
+
 document.addEventListener('keydown', (e) => {
+  // Si l'app n'est pas active, on laisse la TV gérer
   if (!document.hasFocus()) return;
+
   const tag = (e.target && e.target.tagName || '').toLowerCase();
   if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
 
+  const list = document.getElementById('channel-list');
+  const listIsOpen = list && list.classList.contains('open');
+  const isFullscreen = !!(document.fullscreenElement || document.webkitFullscreenElement || document.body.classList.contains('is-fullscreen'));
+  const modal = document.getElementById('settings-modal');
+  const modalIsOpen = modal && !modal.classList.contains('hidden');
+
+  // --- 1. ZAPPING NUMÉRIQUE (0 à 9) ---
   if (e.key >= '0' && e.key <= '9') {
     e.preventDefault();
     zappingBuffer += e.key;
@@ -228,72 +244,118 @@ document.addEventListener('keydown', (e) => {
       else setStatus(`Chaîne ${zappingBuffer} introuvable`);
       zappingBuffer = '';
     }, 1500);
+    return;
   }
 
-  const key = e.key ? e.key.toLowerCase() : '';
-  if (e.key === 'ChannelList' || e.key === 'List' || key === 'l' || key === 'c' || e.keyCode === 76 || e.keyCode === 67 || e.keyCode === 1019) {
+  // --- 2. BOUTON BACK (Retour) ---
+  if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'GoBack' || e.keyCode === 27 || e.keyCode === 8 || e.keyCode === 461) {
     e.preventDefault();
-    const list = document.getElementById('channel-list');
+    if (modalIsOpen) { modal.classList.add('hidden'); return; }
+    if (listIsOpen) { list.classList.remove('open'); return; }
+    if (isFullscreen) { exitPlayerFullscreen().catch(() => {}); return; }
+    return;
+  }
+
+  // --- 3. BOUTON EXIT ---
+  if (e.key === 'Exit' || e.keyCode === 174) {
+    e.preventDefault();
+    if (hls) { hls.destroy(); hls = null; }
+    video.pause(); video.removeAttribute('src'); video.load();
+    setStatus('Lecture arrêtée.');
+    if (isFullscreen) exitPlayerFullscreen().catch(() => {});
+    return;
+  }
+
+  // --- 4. BOUTON CH.LIST ---
+  if (e.key === 'ChannelList' || e.key === 'List' || e.key.toLowerCase() === 'l' || e.key.toLowerCase() === 'c' || e.keyCode === 76 || e.keyCode === 67 || e.keyCode === 1019) {
+    e.preventDefault();
     if (list) {
       list.classList.toggle('open');
       if (list.classList.contains('open')) {
-        const firstChannel = list.querySelector('.channel');
-        if (firstChannel) firstChannel.focus();
+        const active = list.querySelector('.channel.active') || list.querySelector('.channel');
+        if (active) { active.focus(); active.scrollIntoView({ block: 'nearest' }); }
       }
     }
+    return;
   }
-});
 
-document.addEventListener('DOMContentLoaded', () => {
-  setTimeout(() => {
-    const savedUrl = IPTVStorage.getPlaylistUrl();
-    const savedContent = IPTVStorage.getPlaylistContent();
-    if (savedUrl) { document.getElementById('m3u-url').value = savedUrl; loadPlaylistFromUrl(savedUrl); }
-    else if (savedContent) { channels = parseM3U(savedContent); renderChannels(); setStatus(channels.length + ' chaîne(s) chargée(s).'); }
-  }, 1000);
+  // --- 5. BOUTON PARAMÈTRES ---
+  if (e.key === 'Settings' || e.keyCode === 179) { // Code fréquent pour la touche engrenage
+    e.preventDefault();
+    if (modal) modal.classList.remove('hidden');
+    return;
+  }
 
-  const modal = document.getElementById('settings-modal');
-  const openBtn = document.getElementById('open-settings-btn');
-  const closeBtn = document.getElementById('close-settings-btn');
-  const settingsNavBtn = document.getElementById('nav-settings-btn');
+  // --- 6. NAVIGATION DANS LA LISTE (Flèches) ---
+  if (listIsOpen) {
+    const channelEls = Array.from(list.querySelectorAll('.channel'));
+    const currentIndex = channelEls.indexOf(document.activeElement);
 
-  if (openBtn && modal) openBtn.onclick = () => modal.classList.remove('hidden');
-  if (settingsNavBtn && modal) settingsNavBtn.onclick = () => modal.classList.remove('hidden');
-  if (closeBtn && modal) closeBtn.onclick = () => modal.classList.add('hidden');
-  if (modal) modal.onclick = (e) => { if (e.target === modal) modal.classList.add('hidden'); };
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      let nextIndex = e.key === 'ArrowDown' ? currentIndex + 1 : currentIndex - 1;
+      if (nextIndex >= channelEls.length) nextIndex = 0;
+      if (nextIndex < 0) nextIndex = channelEls.length - 1;
+      channelEls[nextIndex].focus();
+      channelEls[nextIndex].scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    if (e.key === 'Enter' || e.keyCode === 13) {
+      e.preventDefault();
+      if (document.activeElement && document.activeElement.classList.contains('channel')) {
+        document.activeElement.click();
+        list.classList.remove('open');
+      }
+      return;
+    }
+  }
 
-  const loadBtn = document.getElementById('load-url-btn');
-  if (loadBtn) loadBtn.onclick = () => loadPlaylistFromUrl(document.getElementById('m3u-url').value.trim());
-  
-  const fileInput = document.getElementById('m3u-file');
-  if (fileInput) fileInput.onchange = (e) => {
-    const file = e.target.files[0]; if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const content = String(reader.result || '');
-      channels = parseM3U(content); renderChannels(); IPTVStorage.setPlaylistContent(content);
-      setStatus(channels.length + ' chaîne(s) chargée(s).'); if(modal) modal.classList.add('hidden');
-    };
-    reader.readAsText(file);
-  };
+  // --- 7. CHANGEMENT DE CHAÎNE (CH+ / CH- ou Flèches si liste fermée) ---
+  if (e.key === 'PageDown' || e.key === 'MediaTrackNext' || e.keyCode === 176 || e.keyCode === 34 || (e.key === 'ArrowDown' && !listIsOpen)) {
+    e.preventDefault();
+    playChannel((currentIndex + 1) % channels.length);
+    return;
+  }
+  if (e.key === 'PageUp' || e.key === 'MediaTrackPrevious' || e.keyCode === 177 || e.keyCode === 33 || (e.key === 'ArrowUp' && !listIsOpen)) {
+    e.preventDefault();
+    playChannel((currentIndex - 1 + channels.length) % channels.length);
+    return;
+  }
 
-  const navItems = document.querySelectorAll('.nav-item[data-target]');
-  navItems.forEach(item => {
-    item.onclick = () => {
-      navItems.forEach(i => i.classList.remove('active'));
-      if (settingsNavBtn) settingsNavBtn.classList.remove('active');
-      item.classList.add('active');
-      document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
-      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-      const targetView = document.getElementById('view-' + item.getAttribute('data-target'));
-      if (targetView) { targetView.classList.remove('hidden'); targetView.classList.add('active'); }
-      if (item.getAttribute('data-target') === 'home') renderHomeView();
-      if (item.getAttribute('data-target') === 'favorites') renderFavoritesView();
-    };
-  });
+  // --- 8. VOLUME (+ / -) ---
+  if (e.key === 'AudioVolumeUp' || e.keyCode === 175 || e.key === '+' || (e.key === 'ArrowRight' && !listIsOpen)) {
+    e.preventDefault();
+    video.volume = Math.min(1, video.volume + 0.1);
+    setStatus(`Volume : ${Math.round(video.volume * 100)}%`);
+    return;
+  }
+  if (e.key === 'AudioVolumeDown' || e.keyCode === 174 || e.key === '-' || (e.key === 'ArrowLeft' && !listIsOpen)) {
+    e.preventDefault();
+    video.volume = Math.max(0, video.volume - 0.1);
+    setStatus(`Volume : ${Math.round(video.volume * 100)}%`);
+    return;
+  }
 
-  document.addEventListener('fullscreenchange', () => {
-    if (document.fullscreenElement) document.body.classList.add('is-fullscreen');
-    else { document.body.classList.remove('is-fullscreen'); if (channelListEl) channelListEl.classList.remove('open'); }
-  });
+  // --- 9. BOUTON OK (Plein écran ou Pause) ---
+  if (e.key === 'Enter' || e.keyCode === 13) {
+    if (!modalIsOpen && !listIsOpen) {
+      e.preventDefault();
+      if (!isFullscreen) {
+        if (typeof enterPlayerFullscreen === 'function') enterPlayerFullscreen().catch(() => {});
+      } else {
+        // En plein écran, OK met en pause/reprend
+        if (video.paused) video.play().catch(()=>{});
+        else video.pause();
+      }
+      return;
+    }
+  }
+
+  // --- 10. LECTURE / PAUSE ---
+  if (e.key === 'MediaPlayPause' || e.key === ' ' || e.keyCode === 179) {
+    e.preventDefault();
+    if (video.paused) video.play().catch(()=>{});
+    else video.pause();
+    return;
+  }
 });
