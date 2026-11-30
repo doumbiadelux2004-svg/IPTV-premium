@@ -1,11 +1,10 @@
 {
   "name": "IPTV Premium",
   "version": "1.0.0",
-  "menu": [
-    {
-      "type": "link",
-      "name": "Lancer l'application",
-      "action": "link:https://iptv-premium-park.onrender.com/"
-    }
-  ]
+  "parameter": "content:https://iptv-premium-park.onrender.com",
+  "welcome": "none",
+  "launcher": {
+    "type": "inline",
+    "link": "https://iptv-premium-park.onrender.com"
+  }
 }
