@@ -220,6 +220,7 @@ function parseM3U(content) {
   const parsed = [];
   let currentName = '';
   let currentGroup = 'Général';
+  let currentTvgId = '';
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
@@ -236,11 +237,16 @@ function parseM3U(content) {
       } else {
         currentGroup = 'Général';
       }
+      
+      // Extraction du tvg-id pour l'EPG
+      const tvgMatch = line.match(/tvg-id="([^"]+)"/i);
+      currentTvgId = tvgMatch && tvgMatch[1] ? tvgMatch[1].trim() : '';
     } else if (!line.startsWith('#')) {
       parsed.push({ 
         name: currentName || `Chaîne ${parsed.length + 1}`, 
         url: line,
-        group: currentGroup
+        group: currentGroup,
+        tvgId: currentTvgId
       });
       currentName = '';
       currentGroup = 'Général';
@@ -573,6 +579,137 @@ if (settingsModal) {
 }
 
 
+
+// --- MODULE_EPG : Gestion du Guide TV ---
+const epgModal = document.getElementById('epg-modal');
+const closeEpgBtn = document.getElementById('close-epg-btn');
+const epgListEl = document.getElementById('epg-list');
+const epgChannelNameEl = document.getElementById('epg-channel-name');
+const epgBtn = document.getElementById('epg-btn');
+
+// On garde en memoire l'URL XMLTV de base
+let epgBaseUrl = '';
+
+function getEpgUrlFromPlaylist(playlistUrl) {
+  try {
+    const url = new URL(playlistUrl);
+    // Si c'est du Xtream Codes, on remplace get.php par xmltv.php
+    if (url.pathname.includes('/get.php')) {
+      url.pathname = url.pathname.replace('/get.php', '/xmltv.php');
+      url.searchParams.delete('type');
+      url.searchParams.delete('output');
+      return url.toString();
+    }
+  } catch(e) {}
+  return '';
+}
+
+async function loadEPG(channel) {
+  epgChannelNameEl.textContent = channel.name;
+  epgListEl.innerHTML = '<p style="text-align: center; color: var(--muted);">Chargement des programmes...</p>';
+  epgModal.classList.remove('hidden');
+
+  if (!channel.tvgId) {
+    epgListEl.innerHTML = '<p style="text-align: center; color: #f87171;">Aucun identifiant EPG (tvg-id) pour cette chaîne.</p>';
+    return;
+  }
+
+  if (!epgBaseUrl) {
+    const playlistUrl = IPTVStorage.getPlaylistUrl ? IPTVStorage.getPlaylistUrl() : '';
+    epgBaseUrl = getEpgUrlFromPlaylist(playlistUrl);
+  }
+
+  if (!epgBaseUrl) {
+    epgListEl.innerHTML = '<p style="text-align: center; color: #f87171;">URL EPG introuvable. (Pas Xtream Codes)</p>';
+    return;
+  }
+
+  try {
+    // On passe par le proxy pour eviter les erreurs CORS
+    const res = await fetch('/proxy?url=' + encodeURIComponent(epgBaseUrl));
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const xmlText = await res.text();
+    
+    // Parsing du XML
+    const parser = new DOMParser();
+    const xmlDoc = parser.parseFromString(xmlText, "text/xml");
+    
+    // Trouver les programmes pour ce tvg-id
+    const programmes = xmlDoc.querySelectorAll(`programme[channel="${channel.tvgId}"]`);
+    
+    if (programmes.length === 0) {
+      epgListEl.innerHTML = '<p style="text-align: center; color: var(--muted);">Aucun programme trouvé pour cette chaîne.</p>';
+      return;
+    }
+
+    // Trier par heure de debut
+    const progArray = Array.from(programmes).sort((a, b) => {
+      return new Date(a.getAttribute('start')) - new Date(b.getAttribute('start'));
+    });
+
+    const now = new Date();
+    let html = '';
+    let foundCurrent = false;
+
+    progArray.forEach(prog => {
+      const startStr = prog.getAttribute('start');
+      const stopStr = prog.getAttribute('stop');
+      const title = prog.querySelector('title') ? prog.querySelector('title').textContent : 'Sans titre';
+      const desc = prog.querySelector('desc') ? prog.querySelector('desc').textContent : '';
+      
+      // Formatage de l'heure (ex: 20231125T201500 +0000 -> 20:15)
+      const formatTime = (str) => {
+        if (!str) return '';
+        const h = str.substring(9, 11);
+        const m = str.substring(11, 13);
+        return `${h}:${m}`;
+      };
+      
+      const startTime = formatTime(startStr);
+      const stopTime = formatTime(stopStr);
+      
+      // On ne garde que les programmes recents et a venir
+      const startDate = new Date(startStr.substring(0, 4) + '-' + startStr.substring(4, 6) + '-' + startStr.substring(6, 8) + 'T' + startStr.substring(9, 11) + ':' + startStr.substring(11, 13) + ':' + startStr.substring(13, 15));
+      
+      if (startDate < new Date(now.getTime() - 3600000)) return; // Ignorer le passe lointain
+
+      const isNow = startDate <= now && (!stopStr || new Date(stopStr.substring(0, 4) + '-' + stopStr.substring(4, 6) + '-' + stopStr.substring(6, 8) + 'T' + stopStr.substring(9, 11) + ':' + stopStr.substring(11, 13) + ':' + stopStr.substring(13, 15)) > now);
+      
+      if (isNow && !foundCurrent) {
+        html += `<div style="padding: 8px; text-align: center; background: rgba(59, 130, 246, 0.2); color: #3b82f6; font-weight: bold; font-size: 12px;">EN COURS</div>`;
+        foundCurrent = true;
+      }
+
+      html += `<div class="epg-program">
+        <div class="epg-time">${startTime}</div>
+        <div class="epg-info">
+          <div class="epg-title">${title}</div>
+          ${desc ? `<div class="epg-desc">${desc}</div>` : ''}
+        </div>
+      </div>`;
+    });
+
+    if (!html) {
+      epgListEl.innerHTML = '<p style="text-align: center; color: var(--muted);">Aucun programme à venir.</p>';
+    } else {
+      epgListEl.innerHTML = html;
+    }
+
+  } catch (err) {
+    console.error('Erreur EPG:', err);
+    epgListEl.innerHTML = `<p style="text-align: center; color: #f87171;">Erreur lors du chargement de l'EPG.<br><small>${err.message}</small></p>`;
+  }
+}
+
+if (epgBtn) {
+  epgBtn.onclick = (e) => {
+    e.stopPropagation();
+    if (channels[currentIndex]) loadEPG(channels[currentIndex]);
+    showControls();
+  };
+}
+if (closeEpgBtn) closeEpgBtn.onclick = () => epgModal.classList.add('hidden');
+
 // ==========================================
 // --- MODULE_1_TV_NAV : MOTEUR DE NAVIGATION ---
 // ==========================================
@@ -787,6 +924,13 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Settings' || e.keyCode === 179) { // Code fréquent pour la touche engrenage
     e.preventDefault();
     if (modal) modal.classList.remove('hidden');
+    return;
+  }
+
+  // --- 5b. TOUCHE INFO / GUIDE (EPG) ---
+  if (e.key === 'Info' || e.key === 'Guide' || e.keyCode === 457 || e.keyCode === 458) {
+    e.preventDefault();
+    if (channels[currentIndex]) loadEPG(channels[currentIndex]);
     return;
   }
 
