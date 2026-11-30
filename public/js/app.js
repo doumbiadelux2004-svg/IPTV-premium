@@ -130,12 +130,14 @@ function playChannel(index) {
   video.pause(); video.removeAttribute('src'); video.load();
   const bufferVal = bufferInput ? parseInt(bufferInput.value, 10) : 45;
   
+  const proxiedUrl = `/proxy?url=${encodeURIComponent(ch.url)}`;
+
   if (video.canPlayType('application/vnd.apple.mpegurl')) {
-    video.src = ch.url;
+    video.src = proxiedUrl;
     video.play().catch(e => setStatus(`Erreur lecture : ${e.message}`));
   } else if (Hls.isSupported()) {
     hls = new Hls({ maxBufferLength: bufferVal });
-    hls.loadSource(ch.url); hls.attachMedia(video);
+    hls.loadSource(proxiedUrl); hls.attachMedia(video);
     hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(e => setStatus(`Erreur lecture : ${e.message}`)));
     hls.on(Hls.Events.ERROR, (event, data) => {
       if (data.fatal) {
