@@ -550,12 +550,15 @@ document.addEventListener('keydown', (e) => {
   }
 
   // --- 7. CHANGEMENT DE CHAÎNE (CH+ / CH- ou Flèches si liste fermée) ---
-  if (e.key === 'PageDown' || e.key === 'MediaTrackNext' || e.keyCode === 176 || e.keyCode === 34 || (e.key === 'ArrowDown' && !listIsOpen)) {
+  // __ch_codes_widened : codes CH+ / CH- elargis (Hisense, LG, Samsung, Philips)
+  const nextCodes = [176, 34, 427, 428, 458, 459, 461, 494, 1013];
+  if (e.key === 'PageDown' || e.key === 'MediaTrackNext' || e.key === 'ChannelDown' || nextCodes.includes(e.keyCode) || (e.key === 'ArrowDown' && !listIsOpen)) {
     e.preventDefault();
     playChannel((currentIndex + 1) % channels.length);
     return;
   }
-  if (e.key === 'PageUp' || e.key === 'MediaTrackPrevious' || e.keyCode === 177 || e.keyCode === 33 || (e.key === 'ArrowUp' && !listIsOpen)) {
+  const prevCodes = [177, 33, 425, 426, 456, 457, 460, 493, 1012];
+  if (e.key === 'PageUp' || e.key === 'MediaTrackPrevious' || e.key === 'ChannelUp' || prevCodes.includes(e.keyCode) || (e.key === 'ArrowUp' && !listIsOpen)) {
     e.preventDefault();
     playChannel((currentIndex - 1 + channels.length) % channels.length);
     return;
