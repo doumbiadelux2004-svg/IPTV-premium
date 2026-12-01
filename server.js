@@ -50,6 +50,17 @@ function getValidLink(token) {
   return entry;
 }
 
+function isSafeUrl(urlObj) {
+  // Bloque localhost, adresses IP privées (192.168.x.x, 10.x.x.x, 172.16-31.x.x)
+  // et le metadata endpoint de Google Cloud / AWS souvent ciblé par les failles SSRF
+  const host = urlObj.hostname.toLowerCase();
+  if (host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0' || host === '169.254.169.254') return false;
+  if (host.startsWith('192.168.') || host.startsWith('10.')) return false;
+  if (/^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host)) return false;
+  if (host.endsWith('.local')) return false;
+  return true;
+}
+
 function fetchWithRedirects(rawUrl, maxRedirects = 5) {
   return new Promise((resolve, reject) => {
     let currentUrl;
@@ -61,6 +72,11 @@ function fetchWithRedirects(rawUrl, maxRedirects = 5) {
 
     if (!['http:', 'https:'].includes(currentUrl.protocol)) {
       return reject(new Error('Protocole non supporté'));
+    }
+    
+    // Protection Anti-SSRF
+    if (!isSafeUrl(currentUrl)) {
+      return reject(new Error('Accès refusé : adresse réseau interne bloquée pour raison de sécurité (SSRF).'));
     }
 
     const client = currentUrl.protocol === 'https:' ? https : http;
