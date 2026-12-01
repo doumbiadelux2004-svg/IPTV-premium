@@ -427,3 +427,24 @@ body.is-fullscreen #channel-list.open {
   font-weight: 600;
   letter-spacing: 0.5px;
 }
+
+/* --- MODULE_VOD_CSS : GRILLE VOD --- */
+#view-vod {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+}
+#vod-list {
+  width: 100% !important;
+  background: var(--bg) !important;
+  padding: 20px !important;
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)) !important;
+  gap: 16px !important;
+  align-content: start !important;
+  flex: 1 !important;
+  overflow-y: auto !important;
+}
+#vod-list .channel {
+  min-height: 120px !important;
+}

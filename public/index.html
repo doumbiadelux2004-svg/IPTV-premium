@@ -164,7 +164,13 @@
         </div>
         <div id="playlist-feedback" class="playlist-feedback" aria-live="polite"></div>
 
-        <label>Importer un fichier local</label>
+        <label>URL VOD (Films & Séries)</label>
+        <div class="input-group">
+          <input id="vod-url" type="text" placeholder="URL .m3u (VOD)" />
+          <button id="load-vod-btn" type="button">Charger VOD</button>
+        </div>
+
+        <label>Importer un fichier local (Live)</label>
         <input id="m3u-file" type="file" accept=".m3u,.m3u8" />
 
         <label>Tampon vidéo (secondes)</label>
@@ -232,6 +238,12 @@
       <p>Votre future page d'accueil avec les chaînes récemment regardées.</p>
     </div>
   </div>
+  <div id="view-vod" class="view hidden">
+    <div class="channel-toolbar">
+      <input type="search" id="vod-search-input" placeholder="🔍 Rechercher un film ou une série..." autocomplete="off" />
+    </div>
+    <aside id="vod-list" aria-label="Films et Séries"></aside>
+  </div>
   <div id="view-favorites" class="view hidden">
     <div class="empty-state">
       <h2>⭐ Vos Favoris</h2>
@@ -241,6 +253,7 @@
 <nav id="bottom-nav">
     <button class="nav-item active" data-target="home"><span>🏠</span><small>Accueil</small></button>
     <button class="nav-item" data-target="live"><span>📺</span><small>Direct</small></button>
+    <button class="nav-item" data-target="vod"><span>🎬</span><small>VOD</small></button>
     <button class="nav-item" data-target="favorites"><span>⭐</span><small>Favoris</small></button>
     <button class="nav-item" id="nav-settings-btn"><span>⚙️</span><small>Paramètres</small></button>
   </nav>
@@ -255,6 +268,37 @@
       <div class="modal-body" id="epg-list" style="max-height: 400px; overflow-y: auto;">
         <p style="text-align: center; color: var(--muted);">Chargement des programmes...</p>
       </div>
+    </div>
+  </div>
+
+  <!-- MODULE_PIN : Ecran de verrouillage -->
+  <div id="pin-modal" class="modal" style="z-index: 999999; background: rgba(0,0,0,0.95);">
+    <div class="pin-container">
+      <h2 style="text-align: center; margin-bottom: 20px;">🔒 Accès protégé</h2>
+      <p style="text-align: center; color: var(--muted); margin-bottom: 20px;">Entrez le code à 4 chiffres</p>
+      
+      <div class="pin-display">
+        <div class="pin-dot" id="pin-dot-0"></div>
+        <div class="pin-dot" id="pin-dot-1"></div>
+        <div class="pin-dot" id="pin-dot-2"></div>
+        <div class="pin-dot" id="pin-dot-3"></div>
+      </div>
+
+      <div class="pin-pad">
+        <button class="pin-btn" onclick="window.pinInput('1')">1</button>
+        <button class="pin-btn" onclick="window.pinInput('2')">2</button>
+        <button class="pin-btn" onclick="window.pinInput('3')">3</button>
+        <button class="pin-btn" onclick="window.pinInput('4')">4</button>
+        <button class="pin-btn" onclick="window.pinInput('5')">5</button>
+        <button class="pin-btn" onclick="window.pinInput('6')">6</button>
+        <button class="pin-btn" onclick="window.pinInput('7')">7</button>
+        <button class="pin-btn" onclick="window.pinInput('8')">8</button>
+        <button class="pin-btn" onclick="window.pinInput('9')">9</button>
+        <button class="pin-btn" onclick="window.pinDelete()">⌫</button>
+        <button class="pin-btn" onclick="window.pinInput('0')">0</button>
+        <button class="pin-btn" onclick="window.pinSubmit()" style="background: #3b82f6;">OK</button>
+      </div>
+      <p id="pin-error" style="text-align: center; color: #f87171; margin-top: 15px; min-height: 20px;"></p>
     </div>
   </div>
 </body>

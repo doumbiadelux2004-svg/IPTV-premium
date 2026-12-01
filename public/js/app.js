@@ -324,10 +324,15 @@ function showZappingOverlay(name, number) {
   }, 3000); // Disparait apres 3 secondes
 }
 
-function playChannel(index) {
-  if (!channels[index]) return;
-  currentIndex = index;
-  const ch = channels[index];
+function playChannel(index, directChannel = null) {
+  const ch = directChannel || channels[index];
+  if (!ch) return;
+  
+  if (directChannel) {
+    currentIndex = -1; // On n'est pas dans la liste Live
+  } else {
+    currentIndex = index;
+  }
   showZappingOverlay(ch.name, index + 1); // Affichage du bandeau
   IPTVStorage.addHistory(ch);
   setStatus(`Chargement de : ${ch.name}...`);
@@ -726,6 +731,190 @@ if (epgBtn) {
   };
 }
 if (closeEpgBtn) closeEpgBtn.onclick = () => epgModal.classList.add('hidden');
+
+
+
+// ==========================================
+// --- MODULE_VOD_JS : GESTION FILMS & SERIES ---
+// Gestion de l'onglet VOD dans la navigation
+document.addEventListener('click', (e) => {
+  const navItem = e.target.closest('.nav-item');
+  if (navItem && navItem.getAttribute('data-target') === 'vod') {
+    document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
+    document.getElementById('view-vod').classList.remove('hidden');
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    navItem.classList.add('active');
+    // On force le focus sur la recherche VOD
+    setTimeout(() => {
+      const search = document.getElementById('vod-search-input');
+      if (search) setFocus(search);
+    }, 100);
+  }
+});
+
+// ==========================================
+let vodChannels = [];
+
+function renderVodChannels() {
+  const listEl = document.getElementById('vod-list');
+  if (!listEl) return;
+  
+  listEl.innerHTML = '';
+  if (vodChannels.length === 0) {
+    listEl.innerHTML = '<div class="empty-state" style="grid-column: 1/-1;"><h2>🎬 Aucun film ou série</h2><p>Chargez une playlist VOD dans les paramètres.</p></div>';
+    return;
+  }
+
+  vodChannels.forEach((ch, idx) => {
+    const div = document.createElement('div');
+    div.className = 'channel';
+    div.textContent = ch.name;
+    div.onclick = () => playChannel(-1, ch); // -1 car ce n'est pas la liste Live
+    listEl.appendChild(div);
+  });
+}
+
+async function loadVodFromUrl(url) {
+  if (!url) return;
+  setPlaylistFeedback('Téléchargement VOD en cours...', false);
+  try {
+    const res = await fetch(`/proxy?url=${encodeURIComponent(url)}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    vodChannels = parseM3U(text);
+    renderVodChannels();
+    setPlaylistFeedback(`OK ${vodChannels.length} film(s)/série(s) chargé(s).`, false);
+    localStorage.setItem('iptv_vod_url', url);
+  } catch (err) {
+    setPlaylistFeedback(`Échec VOD : ${err.message}`, true);
+  }
+}
+
+// Branchement des événements VOD
+document.addEventListener('DOMContentLoaded', () => {
+  const loadVodBtn = document.getElementById('load-vod-btn');
+  const vodUrlInput = document.getElementById('vod-url');
+  const vodSearchInput = document.getElementById('vod-search-input');
+
+  if (loadVodBtn && vodUrlInput) {
+    loadVodBtn.onclick = () => loadVodFromUrl(vodUrlInput.value.trim());
+  }
+
+  if (vodSearchInput) {
+    vodSearchInput.addEventListener('input', (e) => {
+      const query = e.target.value.toLowerCase();
+      const allVod = parseM3U(localStorage.getItem('iptv_vod_cache') || '');
+      // Note: pour simplifier, on ne refait pas le filtre complet ici, on utilise une approche basique
+      // On filtrera directement dans le DOM pour la rapidité
+      const cards = document.querySelectorAll('#vod-list .channel');
+      cards.forEach(card => {
+        card.style.display = card.textContent.toLowerCase().includes(query) ? '' : 'none';
+      });
+    });
+  }
+
+  // Reprise auto de la VOD au démarrage
+  const savedVod = localStorage.getItem('iptv_vod_url');
+  if (savedVod) {
+    if (vodUrlInput) vodUrlInput.value = savedVod;
+    loadVodFromUrl(savedVod);
+  }
+});
+
+// ==========================================
+// --- MODULE_PIN_JS : LOGIQUE DE VERROUILLAGE ---
+// ==========================================
+let enteredPin = '';
+const CORRECT_PIN = '0000'; // <--- CODE ICI
+
+function updatePinDisplay() {
+  for (let i = 0; i < 4; i++) {
+    const dot = document.getElementById('pin-dot-' + i);
+    if (dot) {
+      if (i < enteredPin.length) dot.classList.add('filled');
+      else dot.classList.remove('filled');
+    }
+  }
+}
+
+window.pinInput = function(digit) {
+  if (enteredPin.length < 4) {
+    enteredPin += digit;
+    updatePinDisplay();
+    document.getElementById('pin-error').textContent = '';
+    if (enteredPin.length === 4) setTimeout(window.pinSubmit, 300);
+  }
+};
+
+window.pinDelete = function() {
+  enteredPin = enteredPin.slice(0, -1);
+  updatePinDisplay();
+};
+
+window.pinSubmit = function() {
+  if (enteredPin === CORRECT_PIN) {
+    localStorage.setItem('iptv_auth', 'true');
+    const modal = document.getElementById('pin-modal');
+    if (modal) modal.classList.add('hidden');
+    enteredPin = '';
+    updatePinDisplay();
+  } else {
+    document.getElementById('pin-error').textContent = 'Code incorrect';
+    enteredPin = '';
+    updatePinDisplay();
+  }
+};
+
+function checkAuth() {
+  const isAuth = localStorage.getItem('iptv_auth');
+  const modal = document.getElementById('pin-modal');
+  if (!modal) return;
+
+  if (isAuth === 'true') {
+    modal.classList.add('hidden');
+  } else {
+    modal.classList.remove('hidden');
+    setTimeout(() => {
+      const firstBtn = document.querySelector('.pin-btn');
+      if (firstBtn) setFocus(firstBtn);
+    }, 500);
+  }
+}
+
+// Gestion du clavier physique (télécommande)
+document.addEventListener('keydown', (e) => {
+  const modal = document.getElementById('pin-modal');
+  if (!modal || modal.classList.contains('hidden')) return;
+
+  if (e.key >= '0' && e.key <= '9') {
+    e.preventDefault();
+    window.pinInput(e.key);
+  } else if (e.key === 'Backspace' || e.key === 'Delete') {
+    e.preventDefault();
+    window.pinDelete();
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    window.pinSubmit();
+  }
+}, true);
+
+// Lancer la vérification au démarrage
+window.addEventListener('load', checkAuth);
+
+// Ajouter un bouton de déconnexion dans les paramètres
+const settingsBody = document.querySelector('#settings-modal .modal-body');
+if (settingsBody && !document.getElementById('logout-btn')) {
+  const logoutBtn = document.createElement('button');
+  logoutBtn.id = 'logout-btn';
+  logoutBtn.textContent = '🔒 Verrouiller l\'application';
+  logoutBtn.style.cssText = 'background: #ef4444; color: white; margin-top: 20px; width: 100%; padding: 12px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer;';
+  logoutBtn.onclick = () => {
+    localStorage.removeItem('iptv_auth');
+    window.location.reload();
+  };
+  settingsBody.appendChild(logoutBtn);
+}
+// ==========================================
 
 // ==========================================
 // --- MODULE_1_TV_NAV : MOTEUR DE NAVIGATION ---

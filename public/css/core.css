@@ -302,3 +302,51 @@ body.tv-mode #bottom-nav {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* --- MODULE_PIN_CSS : ECRAN DE VERROUILLAGE --- */
+.pin-container {
+  background: var(--card);
+  padding: 40px;
+  border-radius: 20px;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+  width: 100%;
+  max-width: 380px;
+}
+.pin-display {
+  display: flex;
+  justify-content: center;
+  gap: 15px;
+  margin-bottom: 30px;
+}
+.pin-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--muted);
+  transition: all 0.2s;
+}
+.pin-dot.filled {
+  background: #3b82f6;
+  border-color: #3b82f6;
+  transform: scale(1.2);
+}
+.pin-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px;
+}
+.pin-btn {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid var(--border);
+  color: white;
+  font-size: 24px;
+  font-weight: bold;
+  padding: 20px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.1s;
+}
+.pin-btn:active, .pin-btn.tv-focus {
+  background: #3b82f6;
+  transform: scale(0.95);
+}
